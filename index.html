@@ -41,6 +41,30 @@
           </button>
         </div>
 
+        <div class="group search">
+          <label class="select-label" for="place-input">Find a place</label>
+          <form id="place-search" class="search-form" role="search" autocomplete="off">
+            <div class="search-field">
+              <svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5 14 14" /></svg>
+              <input
+                id="place-input"
+                class="search-input"
+                type="text"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="false"
+                aria-controls="place-results"
+                aria-describedby="search-hint"
+                placeholder="City or town in the Philippines"
+                spellcheck="false"
+              />
+            </div>
+            <p id="search-hint" class="search-hint">Search places in the Philippines, then press Enter.</p>
+            <ul id="place-results" class="search-results" role="listbox" aria-label="Matching places" hidden></ul>
+            <p id="search-status" class="sr-only" role="status" aria-live="polite"></p>
+          </form>
+        </div>
+
         <fieldset class="group">
           <legend>Layers</legend>
           <label class="check">

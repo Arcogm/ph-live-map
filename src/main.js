@@ -6,9 +6,18 @@ import { mountWeather } from "./layers/weather.js";
 import { DEFAULT_WINDOW_DAYS, normalizeWindow } from "./ui/panel-state.js";
 import { mountFreshness } from "./ui/freshness.js";
 import { mountPanel } from "./ui/panel.js";
+import { mountSearch } from "./ui/search.js";
 
 const PH_CENTER = [12.6, 122.2];
-const PH_ZOOM = 5;
+
+// The map is about the Philippines only. Panning and zooming stop at the
+// edges of the USGS box around the country, and the minimum zoom is pinned to
+// the level where that box fits the viewport, so the view can never zoom out
+// far enough to become a map of Asia.
+const PH_BOUNDS = L.latLngBounds(
+  [4, 116],
+  [22, 128],
+);
 
 const ESRI_ATTRIBUTION =
   'Tiles &copy; <a href="https://www.esri.com/">Esri</a> — Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
@@ -16,14 +25,33 @@ const ESRI_ATTRIBUTION =
 const width = document.documentElement.clientWidth;
 const isPhone = width < 760;
 
+// Start on the country: `getBoundsZoom` picks the tightest integer zoom that
+// still contains the box, and that same zoom becomes the floor. Panning is
+// clamped to the bounds, so the user can zoom in but never back out past the
+// Philippines into the rest of Asia.
 const map = L.map("map", {
   center: PH_CENTER,
-  zoom: PH_ZOOM,
-  minZoom: 4,
+  zoom: 6,
+  minZoom: 3,
   maxZoom: 13,
+  maxBounds: PH_BOUNDS,
+  maxBoundsViscosity: 1,
   zoomControl: false,
-  worldCopyJump: true,
+  worldCopyJump: false,
   attributionControl: true,
+});
+
+const countryZoom = map.getBoundsZoom(PH_BOUNDS);
+map.setMinZoom(countryZoom);
+map.setView(PH_BOUNDS.getCenter(), countryZoom);
+map.setMaxBounds(PH_BOUNDS);
+
+// A rotation or window resize changes how much of the box fits, so recompute
+// the floor instead of keeping the floor from the old viewport.
+map.on("resize", () => {
+  const next = map.getBoundsZoom(PH_BOUNDS);
+  map.setMinZoom(next);
+  if (map.getZoom() < next) map.setZoom(next);
 });
 
 // Keep popups clear of the brand block on phones, where it spans the top.
@@ -94,6 +122,38 @@ const panel = mountPanel({
   onSelectQuake: (id, { closeSheet } = {}) => {
     if (closeSheet) panel.close({ restoreFocus: false });
     earthquakes.focusQuake(id);
+  },
+});
+
+// Picking a place from search flies there and opens the weather popup, the
+// same result as clicking the map but reachable from the keyboard. The phone
+// sheet is dismissed first so the popup is not hidden behind it, and the
+// popup waits for the flight to settle so Leaflet auto-pans against the final
+// position instead of a mid-animation one.
+const PLACE_ZOOM = 9;
+
+mountSearch({
+  onSelect: (place) => {
+    panel.close({ restoreFocus: false });
+    const target = L.latLng(place.lat, place.lon);
+    const reveal = () => weather.show(place.lat, place.lon);
+
+    if (map.getCenter().equals(target) && map.getZoom() === PLACE_ZOOM) {
+      reveal();
+      return;
+    }
+
+    let opened = false;
+    const openOnce = () => {
+      if (opened) return;
+      opened = true;
+      reveal();
+    };
+
+    map.once("moveend", openOnce);
+    map.flyTo(target, PLACE_ZOOM, { duration: 0.8 });
+    // A fly that resolves without a move (already framed) still needs the popup.
+    setTimeout(openOnce, 1000);
   },
 });
 

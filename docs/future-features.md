@@ -13,7 +13,7 @@ Effort is sized for one developer working in this repo's existing stack (vanilla
 
 ## Where the app stands
 
-The phases 1–4 scope is genuinely done: 51 passing tests, Lighthouse 100 accessibility / 100 best practices, 60 KB over the wire, ~1.7 s load, zero console errors, honest Live/Stale/Offline states, keyboard-reachable quake list, `prefers-reduced-motion` respected. Anything below should extend that, not break it.
+The phases 1–4 scope is genuinely done: 58 passing tests, Lighthouse 100 accessibility / 100 best practices, 60 KB over the wire, ~1.7 s load, zero console errors, honest Live/Stale/Offline states, keyboard-reachable quake list and place search, `prefers-reduced-motion` respected. Anything below should extend that, not break it.
 
 Measured gaps worth naming, because several features below are really "finish the promise already in the code":
 
@@ -26,6 +26,7 @@ Measured gaps worth naming, because several features below are really "finish th
 - ~~No `AbortController` or timeout anywhere: a hung request leaves "Updating…" forever and `inFlight` true, blocking every retry.~~ — fixed: every request goes through `fetchWithTimeout` (10 s) and lands in the normal error state.
 - `isPhone` and popup padding are computed **once** at load, so rotating a phone keeps desktop padding.
 - Leaflet 1.9.4 **ignores the `ariaLabel` option** (`grep ariaLabel leaflet-src.js` → 0 hits). The quake circles are pointer-only; the panel list is the real keyboard path.
+- ~~The map could be panned and zoomed far past the Philippines.~~ — fixed: `maxBounds` clamps panning to the USGS box and the minimum zoom is pinned to the level where that box fits, so the view stays on the country at any viewport size.
 - No OG/Twitter card, no manifest, no LICENSE, no lint/format/PR CI.
 
 ---
@@ -55,7 +56,7 @@ Measured gaps worth naming, because several features below are really "finish th
 | # | Feature | Why it matters | Touch |
 | --- | --- | --- | --- |
 | ~~M1~~ | ~~**7-day forecast + 12 h rain strip in the weather popup**~~ **done** | Same endpoint, `daily=`/`hourly=` fields verified working. The click popup now shows high/low, condition and rain chance for seven days plus a 12-hour rain-chance strip. | `layers/weather-data.js`, `layers/weather.js`, tests |
-| M2 | **Place search** (Open-Meteo geocoding, `countryCode=PH`) → fly + open weather | Fixes the documented "weather is click-only" limitation for keyboard users, and is the missing "where am I looking" affordance | new `ui/search.js`, `src/main.js` |
+| ~~M2~~ | ~~**Place search** (Open-Meteo geocoding, `countryCode=PH`) → fly + open weather~~ **done** | A country-locked combobox in the panel: type, Arrow/Enter/Escape, Enter selects and flies to the place with its weather popup. Fixes the "weather is click-only" limitation for keyboard users. The map is also clamped to the Philippine box, so it can no longer be panned or zoomed into Asia. | `ui/search.js`, `ui/search-data.js`, `index.html`, `src/main.js`, tests |
 | M3 | **Rain radar overlay + 50-minute scrubber** (RainViewer) | Verified CORS-open: 13 past frames, PNG tiles 200, infrared satellite available. The single biggest "this is live" upgrade, no key | new `layers/radar.js`, `index.html`, `ui/panel.js` |
 | M4 | **Basemap switcher** — Dark / Satellite / Topo / Light | All four Esri endpoints verified 200 keyless; also gives the light-mode the theme token set is already shaped for | `src/main.js`, `index.html`, `styles.css` |
 | M5 | **Air quality** (PM2.5, US AQI) in the click popup | Open-Meteo air-quality verified CORS-open, no key, same provider already credited | `layers/weather-data.js`, `layers/weather.js` |
@@ -126,9 +127,10 @@ Probed from inside the deployed page (so CORS is real, not inferred) and from th
 | L6 | 24 h / 7 d / 30 d time-window selector wired to the USGS `starttime` | this change | `test/earthquakes.test.js`; browser: 7 d → 30 d changed the live count from 2 to 36 |
 | L9 | `fetchWithTimeout` (10 s `AbortController`) on every request | this change | `test/http.test.js` (abort → `TimeoutError`, network error rethrown as-is) |
 | M1 | `daily=`/`hourly=` forecast: 7-day high/low + rain chance and a 12 h rain strip in the weather popup | this change | `test/weather.test.js` (`toWeather` maps daily + hourly, tolerates nulls); `test/format.test.js` (`shortWeekday`); headless browser at 360/396/1296 px: 12 bars + 7 rows, no console errors, popup fits |
+| M2 | Place search (Open-Meteo geocoding, `countryCode=PH`) that flies to a place and opens its weather; the map is clamped to the Philippine box | this change | `test/search.test.js` (URL is PH-locked, query trimming, dedupe, label) — 58 tests pass; headless Firefox: 6 results for "Manila", Arrow/Enter/Escape, popup with 7-day + 12 h strip, phone sheet closes on select, popup on-screen; panning and zoom-out stay inside the box on 396/1296/1920 px |
 
 ## Keep, do not regress
 
-Five-minute TTL cache · "Live / Updating / Stale / Offline" honesty · keeping the last good payload on a failed refresh · `prefers-reduced-motion` guards · native `<button>`/`<select>`/`<label>` chrome · 44-test pure-logic suite · 10 s fetch timeout · no keys in repo or history · one `npm run build` to `dist/` · attribution in the footer and README.
+Five-minute TTL cache · "Live / Updating / Stale / Offline" honesty · keeping the last good payload on a failed refresh · `prefers-reduced-motion` guards · native `<button>`/`<select>`/`<label>` chrome · 58-test pure-logic suite · 10 s fetch timeout · no keys in repo or history · one `npm run build` to `dist/` · attribution in the footer and README · the map stays on the Philippines at every viewport size.
 
 Any feature that adds a key, a backend, or a third-party script should be measured against those.
