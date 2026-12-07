@@ -10,6 +10,16 @@ const CURRENT_FIELDS = [
   "wind_speed_10m",
   "wind_direction_10m",
 ];
+const DAILY_FIELDS = [
+  "weather_code",
+  "temperature_2m_max",
+  "temperature_2m_min",
+  "precipitation_probability_max",
+  "precipitation_sum",
+];
+const HOURLY_FIELDS = ["precipitation_probability", "precipitation"];
+const FORECAST_DAYS = 7;
+const FORECAST_HOURS = 12;
 
 const cache = createCache();
 
@@ -23,8 +33,52 @@ export function buildWeatherUrl(lat, lon) {
   url.searchParams.set("latitude", String(roundCoord(lat)));
   url.searchParams.set("longitude", String(roundCoord(lon)));
   url.searchParams.set("current", CURRENT_FIELDS.join(","));
+  url.searchParams.set("daily", DAILY_FIELDS.join(","));
+  url.searchParams.set("hourly", HOURLY_FIELDS.join(","));
+  url.searchParams.set("forecast_days", String(FORECAST_DAYS));
+  url.searchParams.set("forecast_hours", String(FORECAST_HOURS));
   url.searchParams.set("timezone", "Asia/Manila");
   return url.toString();
+}
+
+/** Current conditions + 7-day daily forecast + 12 h hourly rain, from one payload. */
+export function toWeather(data, now = Date.now()) {
+  const current = data.current;
+  if (!current || typeof current.temperature_2m !== "number") {
+    throw new Error("Open-Meteo returned no current conditions");
+  }
+
+  const daily = data.daily?.time
+    ? data.daily.time.map((date, i) => ({
+        date,
+        code: data.daily.weather_code?.[i] ?? null,
+        minC: data.daily.temperature_2m_min?.[i] ?? null,
+        maxC: data.daily.temperature_2m_max?.[i] ?? null,
+        rainChance: data.daily.precipitation_probability_max?.[i] ?? null,
+        rainMm: data.daily.precipitation_sum?.[i] ?? null,
+      }))
+    : [];
+
+  const hourly = data.hourly?.time
+    ? data.hourly.time.map((time, i) => ({
+        time,
+        chance: data.hourly.precipitation_probability?.[i] ?? null,
+        mm: data.hourly.precipitation?.[i] ?? null,
+      }))
+    : [];
+
+  return {
+    tempC: current.temperature_2m,
+    feelsC: current.apparent_temperature,
+    rainMm: current.precipitation,
+    windKmh: current.wind_speed_10m,
+    windDirDeg: current.wind_direction_10m,
+    code: current.weather_code,
+    fetchedAt: now,
+    time: current.time,
+    daily,
+    hourly,
+  };
 }
 
 /** Current conditions at a point, cached for five minutes. Rejects on failure. */
@@ -39,22 +93,7 @@ export async function loadWeather(lat, lon) {
     throw new Error(`Open-Meteo responded ${response.status}`);
   }
 
-  const data = await response.json();
-  const current = data.current;
-  if (!current || typeof current.temperature_2m !== "number") {
-    throw new Error("Open-Meteo returned no current conditions");
-  }
-
-  const result = {
-    tempC: current.temperature_2m,
-    feelsC: current.apparent_temperature,
-    rainMm: current.precipitation,
-    windKmh: current.wind_speed_10m,
-    windDirDeg: current.wind_direction_10m,
-    code: current.weather_code,
-    fetchedAt: Date.now(),
-    time: current.time,
-  };
+  const result = toWeather(await response.json());
 
   cache.set(url, result);
   return { ...result, fromCache: false };

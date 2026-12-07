@@ -13,7 +13,7 @@ Effort is sized for one developer working in this repo's existing stack (vanilla
 
 ## Where the app stands
 
-The phases 1–4 scope is genuinely done: 44 passing tests, Lighthouse 100 accessibility / 100 best practices, 60 KB over the wire, ~1.7 s load, zero console errors, honest Live/Stale/Offline states, keyboard-reachable quake list, `prefers-reduced-motion` respected. Anything below should extend that, not break it.
+The phases 1–4 scope is genuinely done: 51 passing tests, Lighthouse 100 accessibility / 100 best practices, 60 KB over the wire, ~1.7 s load, zero console errors, honest Live/Stale/Offline states, keyboard-reachable quake list, `prefers-reduced-motion` respected. Anything below should extend that, not break it.
 
 Measured gaps worth naming, because several features below are really "finish the promise already in the code":
 
@@ -54,7 +54,7 @@ Measured gaps worth naming, because several features below are really "finish th
 
 | # | Feature | Why it matters | Touch |
 | --- | --- | --- | --- |
-| M1 | **7-day forecast + 12 h rain strip in the weather popup** | Same endpoint, `daily=`/`hourly=` fields verified working. Turns "current weather" into weather people actually use | `layers/weather-data.js`, `layers/weather.js`, tests |
+| ~~M1~~ | ~~**7-day forecast + 12 h rain strip in the weather popup**~~ **done** | Same endpoint, `daily=`/`hourly=` fields verified working. The click popup now shows high/low, condition and rain chance for seven days plus a 12-hour rain-chance strip. | `layers/weather-data.js`, `layers/weather.js`, tests |
 | M2 | **Place search** (Open-Meteo geocoding, `countryCode=PH`) → fly + open weather | Fixes the documented "weather is click-only" limitation for keyboard users, and is the missing "where am I looking" affordance | new `ui/search.js`, `src/main.js` |
 | M3 | **Rain radar overlay + 50-minute scrubber** (RainViewer) | Verified CORS-open: 13 past frames, PNG tiles 200, infrared satellite available. The single biggest "this is live" upgrade, no key | new `layers/radar.js`, `index.html`, `ui/panel.js` |
 | M4 | **Basemap switcher** — Dark / Satellite / Topo / Light | All four Esri endpoints verified 200 keyless; also gives the light-mode the theme token set is already shaped for | `src/main.js`, `index.html`, `styles.css` |
@@ -111,7 +111,7 @@ Probed from inside the deployed page (so CORS is real, not inferred) and from th
 2. ~~**L5, L9**~~ (done) — the app now tells you *which* quakes mattered, and can no longer wedge. (L4 is done.)
 3. **M7** — the detail sheet turns one quake into a story; no new provider, biggest single payoff.
 4. **M3** — radar makes it feel live to someone watching over your shoulder.
-5. **M2 + M1** — weather becomes usable, and keyboard users get parity.
+5. **M2 + M1** — weather becomes usable, and keyboard users get parity. (M1 is done.)
 6. **L8, M9** — packaging and gates, so the next round of features does not regress the numbers above.
 
 ## Done since the audit
@@ -125,6 +125,7 @@ Probed from inside the deployed page (so CORS is real, not inferred) and from th
 | L5 | PAGER alert + tsunami badges in the list row and the map popup | this change | `test/earthquakes.test.js`, `test/panel.test.js`; browser: crafted `alert=orange`/`tsunami=1` event shows both chips |
 | L6 | 24 h / 7 d / 30 d time-window selector wired to the USGS `starttime` | this change | `test/earthquakes.test.js`; browser: 7 d → 30 d changed the live count from 2 to 36 |
 | L9 | `fetchWithTimeout` (10 s `AbortController`) on every request | this change | `test/http.test.js` (abort → `TimeoutError`, network error rethrown as-is) |
+| M1 | `daily=`/`hourly=` forecast: 7-day high/low + rain chance and a 12 h rain strip in the weather popup | this change | `test/weather.test.js` (`toWeather` maps daily + hourly, tolerates nulls); `test/format.test.js` (`shortWeekday`); headless browser at 360/396/1296 px: 12 bars + 7 rows, no console errors, popup fits |
 
 ## Keep, do not regress
 

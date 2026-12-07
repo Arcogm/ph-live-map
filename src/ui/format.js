@@ -35,6 +35,34 @@ export function formatManilaFull(value) {
   return fullFormat.format(date);
 }
 
+const dayKeyFormat = new Intl.DateTimeFormat("en-CA", {
+  timeZone: MANILA,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+const weekdayFormat = new Intl.DateTimeFormat("en-GB", {
+  timeZone: MANILA,
+  weekday: "short",
+});
+
+// A bare "YYYY-MM-DD" parses as UTC midnight, which is the wrong instant for
+// a Manila calendar day, so anchor it to noon Manila (04:00 UTC) instead.
+const dayKey = (value) => {
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T04:00:00Z`) : toDate(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return { key: dayKeyFormat.format(date), weekday: weekdayFormat.format(date) };
+};
+
+/** "Today" for the reference day, else the short weekday ("Tue"); "—" on bad input. */
+export function shortWeekday(value, today = Date.now()) {
+  const target = dayKey(value);
+  const base = dayKey(today);
+  if (!target || !base) return "—";
+  return target.key === base.key ? "Today" : target.weekday;
+}
+
 const COMPASS_POINTS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
 
 /** Compass point for a bearing in degrees, 16 sectors. */

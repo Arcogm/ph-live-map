@@ -849,6 +849,148 @@ select:hover {
   box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.25);
 }
 
+/* ---------- weather forecast (7-day + 12 h rain strip) ---------- */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.weather-popup .wx-title {
+  margin: 14px 0 8px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+/* The forecast makes the popup tall; cap it to the screen and scroll inside. */
+.weather-popup {
+  max-height: min(72dvh, 600px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+}
+
+/* 12-hour rain strip: one slim vertical bar per hour, height = chance. */
+.wx-strip {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 3px;
+  align-items: end;
+}
+
+.wx-bar {
+  display: grid;
+  grid-template-rows: auto 46px auto;
+  align-items: end;
+  justify-items: center;
+  gap: 3px;
+}
+
+.wx-bar-pct {
+  font-size: 9.5px;
+  line-height: 1;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.wx-bar-track {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  height: 46px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.wx-bar-fill {
+  width: 100%;
+  height: calc(var(--chance, 0) * 1%);
+  min-height: 2px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #7dd3fc, var(--accent));
+}
+
+.wx-bar.is-unknown .wx-bar-fill {
+  background: var(--faint);
+}
+
+.wx-bar-hour {
+  font-size: 9.5px;
+  line-height: 1;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 7-day forecast rows. */
+.wx-days {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.wx-day {
+  display: grid;
+  grid-template-columns: 46px 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+  font-size: 12.5px;
+  border-top: 1px solid var(--line);
+}
+
+.wx-day:first-child {
+  border-top: 0;
+}
+
+.wx-day-name {
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.wx-day-desc {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wx-day-rain {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.wx-day-temp {
+  display: inline-flex;
+  gap: 7px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wx-temp-hi {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.wx-temp-lo {
+  color: var(--faint);
+}
+
 /* ---------- mobile ---------- */
 
 @media (max-width: 759px) {

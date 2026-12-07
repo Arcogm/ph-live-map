@@ -12,7 +12,7 @@ A small, fast dashboard that shows live earthquakes and click-anywhere weather o
 
 - **Earthquakes** — USGS events inside a bounding box around the Philippines (lat 4–22, lon 116–128), drawn as circles sized and colored by magnitude, over a selectable **24 h / 7 d / 30 d** window.
 - **Quake popups** — place, magnitude, depth, and local time in Asia/Manila, plus **PAGER alert** (green/yellow/orange/red) and **tsunami** badges when USGS reports them.
-- **Weather on click** — current temperature, feels-like, rain, wind speed and direction, and coordinates for any point you click (Open-Meteo).
+- **Weather on click** — current temperature, feels-like, rain, wind speed and direction, and coordinates for any point you click (Open-Meteo), plus a **7-day forecast** (high/low, condition, rain chance) and a **12-hour rain strip** from the same request.
 - **Honest freshness** — data is cached for five minutes; the brand shows Live / Updating / Stale / Offline, and the app keeps the last good data when a refresh fails. Every request has a **10-second timeout**, so a hung socket lands in the normal error state instead of spinning forever.
 - **Layer toggles and a magnitude filter** — All / 4.5+ / 5.5+ / 6.5+, plus a legend and a recent-earthquakes list that reads in relative time ("3 h ago") with the full Manila date on hover. The status count respects the filter (e.g. "1 earthquake at or above M 6.5 in the last 7 days (5 total)"), and an empty filter offers a one-click **Show all magnitudes** reset.
 - **Responsive and keyboard friendly** — the control panel collapses to a sheet on phones, and every control (including the quake list that opens popups) is reachable by keyboard.
@@ -61,7 +61,8 @@ The design doc originally chose CARTO dark tiles. When building, CARTO began wat
 - `src/main.js` — map setup, tile layers, click routing, load and refresh state, time-window selection.
 - `src/layers/earthquakes.js` — USGS fetch, quake model, and Leaflet layer with alert/tsunami badges.
 - `src/layers/quake-data.js` — USGS URL builder, window clamp, and `toQuake()` model.
-- `src/layers/weather.js` — Open-Meteo fetch, click pin, and weather popup.
+- `src/layers/weather.js` — Open-Meteo fetch, click pin, weather popup, 7-day forecast, and 12 h rain strip.
+- `src/layers/weather-data.js` — request builder, `toWeather()` model (current + daily + hourly), and five-minute cache.
 - `src/ui/panel.js` — toggles, magnitude filter, time-window selector, legend, quake list, status messages.
 - `src/ui/panel-state.js` — pure panel logic: filtering, honest counts, badges, row copy, empty messages.
 - `src/ui/freshness.js` — the five-minute staleness check and silent background refresh.
@@ -69,7 +70,7 @@ The design doc originally chose CARTO dark tiles. When building, CARTO began wat
 - `src/utils/http.js` — `fetchWithTimeout` (10 s `AbortController`) shared by both APIs.
 - `src/ui/format.js` — pure formatting helpers (Manila time, depth, compass, bins).
 
-Tests live in `test/` (`node --test`), including a contrast guard that reads the CSS tokens, so an inaccessible `--faint` fails CI rather than shipping, and a `fetchWithTimeout` test that proves a hung request aborts.
+Tests live in `test/` (`node --test`), including a contrast guard that reads the CSS tokens, so an inaccessible `--faint` fails CI rather than shipping, a `fetchWithTimeout` test that proves a hung request aborts, and a `toWeather` test that pins the daily/hourly forecast mapping.
 
 To rebuild `docs/demo.gif` from frame PNGs: `node tools/make-demo-gif.mjs a.png b.png c.png` (no ffmpeg needed).
 

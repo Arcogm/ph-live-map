@@ -9,6 +9,7 @@ import {
   magnitudeBin,
   quakeRadius,
   relativeTime,
+  shortWeekday,
 } from "../src/ui/format.js";
 
 test("formatManila renders UTC as Asia/Manila 24h time", () => {
@@ -57,4 +58,16 @@ test("relativeTime reads naturally", () => {
   assert.equal(relativeTime(now - 3 * 60_000, now), "3 min ago");
   assert.equal(relativeTime(now - 2 * 3_600_000, now), "2 h ago");
   assert.equal(relativeTime(null, now), "unknown");
+});
+
+test("shortWeekday names the forecast day, 'Today' for the same day", () => {
+  assert.equal(shortWeekday("2026-12-07", "2026-12-07"), "Today");
+  assert.equal(shortWeekday("2026-12-08", "2026-12-07"), "Tue");
+  assert.equal(shortWeekday("2026-12-13", "2026-12-07"), "Sun");
+  assert.equal(shortWeekday("not a date", "2026-12-07"), "—");
+});
+
+test("shortWeekday compares the date in Asia/Manila, not UTC", () => {
+  // 2026-12-07 23:30 UTC is already 2026-12-08 07:30 in Manila.
+  assert.equal(shortWeekday("2026-12-08", "2026-12-08T00:00:00Z"), "Today");
 });
