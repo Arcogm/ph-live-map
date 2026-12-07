@@ -1,4 +1,5 @@
 import { createCache } from "../utils/cache.js";
+import { fetchWithTimeout } from "../utils/http.js";
 
 const ENDPOINT = "https://api.open-meteo.com/v1/forecast";
 const CURRENT_FIELDS = [
@@ -33,7 +34,7 @@ export async function loadWeather(lat, lon) {
   const cached = cache.get(url);
   if (cached) return { ...cached, fromCache: true };
 
-  const response = await fetch(url);
+  const response = await fetchWithTimeout(url);
   if (!response.ok) {
     throw new Error(`Open-Meteo responded ${response.status}`);
   }

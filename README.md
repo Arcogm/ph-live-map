@@ -10,11 +10,11 @@ A small, fast dashboard that shows live earthquakes and click-anywhere weather o
 
 ## Features
 
-- **Earthquakes** — the last 7 days of USGS events inside a bounding box around the Philippines (lat 4–22, lon 116–128), drawn as circles sized and colored by magnitude.
-- **Quake popups** — place, magnitude, depth, and local time in Asia/Manila.
+- **Earthquakes** — USGS events inside a bounding box around the Philippines (lat 4–22, lon 116–128), drawn as circles sized and colored by magnitude, over a selectable **24 h / 7 d / 30 d** window.
+- **Quake popups** — place, magnitude, depth, and local time in Asia/Manila, plus **PAGER alert** (green/yellow/orange/red) and **tsunami** badges when USGS reports them.
 - **Weather on click** — current temperature, feels-like, rain, wind speed and direction, and coordinates for any point you click (Open-Meteo).
-- **Honest freshness** — data is cached for five minutes; the brand shows Live / Updating / Stale / Offline, and the app keeps the last good data when a refresh fails.
-- **Layer toggles and a magnitude filter** — All / 4.5+ / 5.5+ / 6.5+, plus a legend and a recent-earthquakes list that reads in relative time ("3 h ago") with the full Manila date on hover.
+- **Honest freshness** — data is cached for five minutes; the brand shows Live / Updating / Stale / Offline, and the app keeps the last good data when a refresh fails. Every request has a **10-second timeout**, so a hung socket lands in the normal error state instead of spinning forever.
+- **Layer toggles and a magnitude filter** — All / 4.5+ / 5.5+ / 6.5+, plus a legend and a recent-earthquakes list that reads in relative time ("3 h ago") with the full Manila date on hover. The status count respects the filter (e.g. "1 earthquake at or above M 6.5 in the last 7 days (5 total)"), and an empty filter offers a one-click **Show all magnitudes** reset.
 - **Responsive and keyboard friendly** — the control panel collapses to a sheet on phones, and every control (including the quake list that opens popups) is reachable by keyboard.
 - **Accessible by measurement** — text and secondary chrome pass WCAG AA contrast (guarded by a test), touch targets are at least 24 px, and Lighthouse scores 100 for accessibility and best practices.
 
@@ -58,15 +58,18 @@ The design doc originally chose CARTO dark tiles. When building, CARTO began wat
 ## How it is put together
 
 - `index.html` — page shell, map container, control panel, credits.
-- `src/main.js` — map setup, tile layers, click routing, load and refresh state.
-- `src/layers/earthquakes.js` — USGS fetch, quake model, and Leaflet layer.
+- `src/main.js` — map setup, tile layers, click routing, load and refresh state, time-window selection.
+- `src/layers/earthquakes.js` — USGS fetch, quake model, and Leaflet layer with alert/tsunami badges.
+- `src/layers/quake-data.js` — USGS URL builder, window clamp, and `toQuake()` model.
 - `src/layers/weather.js` — Open-Meteo fetch, click pin, and weather popup.
-- `src/ui/panel.js` — toggles, magnitude filter, legend, quake list, status messages.
+- `src/ui/panel.js` — toggles, magnitude filter, time-window selector, legend, quake list, status messages.
+- `src/ui/panel-state.js` — pure panel logic: filtering, honest counts, badges, row copy, empty messages.
 - `src/ui/freshness.js` — the five-minute staleness check and silent background refresh.
 - `src/utils/cache.js` — tiny in-memory TTL cache with an injectable clock.
+- `src/utils/http.js` — `fetchWithTimeout` (10 s `AbortController`) shared by both APIs.
 - `src/ui/format.js` — pure formatting helpers (Manila time, depth, compass, bins).
 
-Tests live in `test/` (`node --test`), including a contrast guard that reads the CSS tokens, so an inaccessible `--faint` fails CI rather than shipping.
+Tests live in `test/` (`node --test`), including a contrast guard that reads the CSS tokens, so an inaccessible `--faint` fails CI rather than shipping, and a `fetchWithTimeout` test that proves a hung request aborts.
 
 To rebuild `docs/demo.gif` from frame PNGs: `node tools/make-demo-gif.mjs a.png b.png c.png` (no ffmpeg needed).
 
@@ -78,5 +81,7 @@ All chrome is ordinary buttons, checkboxes, and selects, so focus and activation
 
 - Designing failure states first made the happy path simpler: one status object drives the brand, the panel, and the map card, so "offline" never means a blank map.
 - A five-minute cache plus visibility checks is enough to feel live without hammering a free API; the interesting part was deciding when data is stale versus merely old.
+- A timeout is part of the failure surface, not an afterthought: routing both APIs through one `fetchWithTimeout` turned "spins forever with no retry" into the same error state the rest of the app already handles.
+- The number in the status bar is a claim. Making it say "at or above M 6.5 … (5 total)" instead of a flat "5" was a one-function change that removed the most visible lie on the page.
 - Free tile providers change their terms without notice. Checking the actual tiles in a browser, not just the docs, caught CARTO's new watermark before it shipped.
-- Splitting pure fetch/format logic from Leaflet view code made the whole data layer testable with `node:test` and no DOM.
+- Splitting pure fetch/format logic from Leaflet view code made the whole data layer testable with `node:test` and no DOM — and let me drive a headless browser to prove the badges and window selector without shipping a test dependency.

@@ -1,6 +1,7 @@
 import L from "leaflet";
 
 import { formatManila, magnitudeBin, quakeRadius } from "../ui/format.js";
+import { quakeBadges } from "../ui/panel-state.js";
 
 export { buildQuakeUrl, loadEarthquakes, toQuake } from "./quake-data.js";
 
@@ -38,7 +39,22 @@ function quakePopup(quake) {
   addRow("Depth", quake.depthKm == null ? "Unknown" : `${quake.depthKm.toFixed(1)} km`);
   addRow("Local time", formatManila(quake.time));
 
-  el.append(title, mag, details);
+  el.append(title, mag);
+
+  const badges = quakeBadges(quake);
+  if (badges.length) {
+    const row = document.createElement("ul");
+    row.className = "q-badges";
+    for (const badge of badges) {
+      const item = document.createElement("li");
+      item.className = `q-badge q-badge-${badge.kind}`;
+      item.textContent = badge.label;
+      row.append(item);
+    }
+    el.append(row);
+  }
+
+  el.append(details);
 
   if (quake.url) {
     const foot = document.createElement("p");

@@ -13,17 +13,17 @@ Effort is sized for one developer working in this repo's existing stack (vanilla
 
 ## Where the app stands
 
-The phases 1–4 scope is genuinely done: 34 passing tests, Lighthouse 100 accessibility / 100 best practices, 60 KB over the wire, ~1.7 s load, zero console errors, honest Live/Stale/Offline states, keyboard-reachable quake list, `prefers-reduced-motion` respected. Anything below should extend that, not break it.
+The phases 1–4 scope is genuinely done: 44 passing tests, Lighthouse 100 accessibility / 100 best practices, 60 KB over the wire, ~1.7 s load, zero console errors, honest Live/Stale/Offline states, keyboard-reachable quake list, `prefers-reduced-motion` respected. Anything below should extend that, not break it.
 
 Measured gaps worth naming, because several features below are really "finish the promise already in the code":
 
 - ~~`--faint` (#6b7a8b) is **4.14:1** on the panel surface and **3.82:1** on `--surface-2`~~ — fixed: `--faint` is now `#808f9f` (5.49:1 / 5.08:1), guarded by `test/contrast.test.js`.
 - ~~Lighthouse's only failure is **touch target size**; credits and panel links render 14–16 px tall.~~ — fixed: credits and panel-foot links are 24 px hit boxes; accessibility scores 1.00.
-- The panel status says "**5** earthquakes in the last 7 days" while a 6.5+ filter shows zero, and the design doc's promised **reset action** for the empty filter state does not exist.
-- ~~`relativeTime()` is written, tested, and **imported but unused**; the list shows only `00:18` with no date.~~ — fixed: rows read "3 h ago" and show the full Manila date on hover (and in the row's spoken label). `getPin()`, and the panel's `getQuakes`/`getStatus` props are still dead.
+- ~~The panel status says "**5** earthquakes in the last 7 days" while a 6.5+ filter shows zero, and the design doc's promised **reset action** for the empty filter state does not exist.~~ — fixed: the status counts what the filter shows (and names the total), and an empty filter offers "Show all magnitudes".
+- ~~`relativeTime()` is written, tested, and **imported but unused**; the list shows only `00:18` with no date.~~ — fixed: rows read "3 h ago" and show the full Manila date on hover (and in the row's spoken label). The panel's `getQuakes`/`getStatus` props are still dead.
 - `MAG_COLORS` is defined twice (`ui/panel.js`, `layers/earthquakes.js`).
-- USGS returns `alert`, `tsunami`, `sig`, `felt`, `cdi`, `mmi`; `toQuake()` drops all of them.
-- No `AbortController` or timeout anywhere: a hung request leaves "Updating…" forever and `inFlight` true, blocking every retry.
+- ~~USGS returns `alert`, `tsunami`, `sig`, `felt`, `cdi`, `mmi`; `toQuake()` drops all of them.~~ — fixed for `alert` and `tsunami`, now shown as badges. `sig`/`felt`/`cdi`/`mmi` are still dropped.
+- ~~No `AbortController` or timeout anywhere: a hung request leaves "Updating…" forever and `inFlight` true, blocking every retry.~~ — fixed: every request goes through `fetchWithTimeout` (10 s) and lands in the normal error state.
 - `isPhone` and popup padding are computed **once** at load, so rotating a phone keeps desktop padding.
 - Leaflet 1.9.4 **ignores the `ariaLabel` option** (`grep ariaLabel leaflet-src.js` → 0 hits). The quake circles are pointer-only; the panel list is the real keyboard path.
 - No OG/Twitter card, no manifest, no LICENSE, no lint/format/PR CI.
@@ -36,13 +36,13 @@ Measured gaps worth naming, because several features below are really "finish th
 | --- | --- | --- | --- |
 | ~~L1~~ | ~~**Contrast fix** — raise `--faint` to pass 4.5:1~~ **done** | Accessibility is a stated goal and a recruiter-visible claim; was 3.82:1 | `src/styles.css` (one token), `test/contrast.test.js` |
 | ~~L2~~ | ~~**Touch targets ≥ 24 px** — pad credits + panel-foot links~~ **done** | Was the single Lighthouse a11y failure; accessibility now scores 1.00 | `src/styles.css` |
-| L3 | **Filter reset + honest count** — "Show all" button, status respects the filter | Design doc promised it; today a 6.5+ filter says "5 earthquakes" and offers no way back | `ui/panel.js`, `ui/panel-state.js`, `index.html` |
+| ~~L3~~ | ~~**Filter reset + honest count** — "Show all" button, status respects the filter~~ **done** | The status now says "0 earthquakes at or above M 6.5 in the last 30 days (36 total)" and an empty filter offers "Show all magnitudes" | `ui/panel.js`, `ui/panel-state.js`, `index.html` |
 | ~~L4~~ | ~~**Relative times in the recent list** — "3 h ago", full date on hover~~ **done** | Rows now carry a relative time, hover/popup title, and a spoken label | `ui/panel.js`, `ui/panel-state.js`, tests |
-| L5 | **Alert badges** — surface USGS `alert` (green/yellow/orange/red) and `tsunami` flag in popup + list row | The API already returns it, the model throws it away; this is the cheapest "serious dashboard" signal on the page | `layers/quake-data.js`, `layers/earthquakes.js`, `ui/panel.js` |
-| L6 | **Time window selector** — 24 h / 7 d / 30 d | USGS already supports it; today's window is 7 d and returns **4** events. 30 d returns **26** and 24 h returns **0**, so the default currently looks emptier than the app deserves | `layers/quake-data.js`, `index.html`, `ui/panel.js`, tests |
+| ~~L5~~ | ~~**Alert badges** — surface USGS `alert` (green/yellow/orange/red) and `tsunami` flag in popup + list row~~ **done** | `toQuake()` keeps `alert`/`tsunami`; both render as chips in the popup and list row, and join the spoken label | `layers/quake-data.js`, `layers/earthquakes.js`, `ui/panel.js` |
+| ~~L6~~ | ~~**Time window selector** — 24 h / 7 d / 30 d~~ **done** | A "Time window" select drives the USGS `starttime`; switching 7 d → 30 d took the live count from 2 to 36 events | `layers/quake-data.js`, `index.html`, `ui/panel.js`, tests |
 | L7 | **Dead code and duplication pass** | `MAG_COLORS` ×2, unused imports/props, unused `formatManilaFull`/`getPin` — a reviewer reads exactly this | `ui/panel.js`, `layers/earthquakes.js`, `layers/weather.js` |
 | L8 | **Link previews** — `og:image`, `twitter:card`, 1200×630 render, `manifest.webmanifest`, `apple-touch-icon` | The app is linked from a portfolio; right now it shares as a bare URL | `index.html`, `docs/`, `tools/` |
-| L9 | **Fetch timeout** — `AbortController` + 10 s, then a normal error state | A hung socket currently wedges the app in "Updating…" with no retry path | `layers/quake-data.js`, `layers/weather-data.js`, tests |
+| ~~L9~~ | ~~**Fetch timeout** — `AbortController` + 10 s, then a normal error state~~ **done** | All fetches go through `fetchWithTimeout`; a hung request aborts at 10 s into the normal error state | `utils/http.js`, `layers/quake-data.js`, `layers/weather-data.js`, tests |
 | L10 | **Preconnect** to the Esri tile host | 40+ tile requests start cold; one `<link rel="preconnect">` is free | `index.html` |
 | L11 | **Remember toggles and filter** in `localStorage` | Returning visitors re-pick their magnitude filter every time | `ui/panel.js`, `utils/storage.js` |
 | L12 | **MIT LICENSE + repo topics** | A public portfolio repo with no license is a small credibility miss | repo root |
@@ -107,8 +107,8 @@ Probed from inside the deployed page (so CORS is real, not inferred) and from th
 
 ## Suggested order
 
-1. ~~**L1, L2**~~ (done) **L3, L6** — credibility and the "empty map" impression, one afternoon.
-2. **L5, L9** — the app starts telling you *which* quakes mattered, and can no longer wedge. (L4 is done.)
+1. ~~**L1, L2**~~ (done) ~~**L3, L6**~~ (done) — credibility and the "empty map" impression, one afternoon.
+2. ~~**L5, L9**~~ (done) — the app now tells you *which* quakes mattered, and can no longer wedge. (L4 is done.)
 3. **M7** — the detail sheet turns one quake into a story; no new provider, biggest single payoff.
 4. **M3** — radar makes it feel live to someone watching over your shoulder.
 5. **M2 + M1** — weather becomes usable, and keyboard users get parity.
@@ -120,10 +120,14 @@ Probed from inside the deployed page (so CORS is real, not inferred) and from th
 | --- | --- | --- | --- |
 | L1 | Contrast: `--faint` → `#808f9f` (5.49:1 panel, 5.08:1 surface-2) | `5d30d21` | `test/contrast.test.js` fails on the old token |
 | L2 | Credits + panel-foot links are 24 px hit boxes | `5d30d21` | Lighthouse accessibility 1.00, no `target-size` finding |
-| L4 | Recent list reads "3 h ago", full Manila date on hover, spoken row label | `5d30d21` | `test/panel.test.js` (34 tests green), live browser check |
+| L4 | Recent list reads "3 h ago", full Manila date on hover, spoken row label | `5d30d21` | `test/panel.test.js`, live browser check |
+| L3 | Filter-aware status count + "Show all magnitudes" reset in the empty filter state | this change | `test/panel.test.js`; browser: "0 … at or above M 6.5 … (36 total)", reset restores 8 rows |
+| L5 | PAGER alert + tsunami badges in the list row and the map popup | this change | `test/earthquakes.test.js`, `test/panel.test.js`; browser: crafted `alert=orange`/`tsunami=1` event shows both chips |
+| L6 | 24 h / 7 d / 30 d time-window selector wired to the USGS `starttime` | this change | `test/earthquakes.test.js`; browser: 7 d → 30 d changed the live count from 2 to 36 |
+| L9 | `fetchWithTimeout` (10 s `AbortController`) on every request | this change | `test/http.test.js` (abort → `TimeoutError`, network error rethrown as-is) |
 
 ## Keep, do not regress
 
-Five-minute TTL cache · "Live / Updating / Stale / Offline" honesty · keeping the last good payload on a failed refresh · `prefers-reduced-motion` guards · native `<button>`/`<select>`/`<label>` chrome · 34-test pure-logic suite · no keys in repo or history · one `npm run build` to `dist/` · attribution in the footer and README.
+Five-minute TTL cache · "Live / Updating / Stale / Offline" honesty · keeping the last good payload on a failed refresh · `prefers-reduced-motion` guards · native `<button>`/`<select>`/`<label>` chrome · 44-test pure-logic suite · 10 s fetch timeout · no keys in repo or history · one `npm run build` to `dist/` · attribution in the footer and README.
 
 Any feature that adds a key, a backend, or a third-party script should be measured against those.

@@ -3,6 +3,7 @@ import "leaflet/dist/leaflet.css";
 
 import { loadEarthquakes, mountEarthquakes } from "./layers/earthquakes.js";
 import { mountWeather } from "./layers/weather.js";
+import { DEFAULT_WINDOW_DAYS, normalizeWindow } from "./ui/panel-state.js";
 import { mountFreshness } from "./ui/freshness.js";
 import { mountPanel } from "./ui/panel.js";
 
@@ -76,16 +77,8 @@ const state = {
   fetchedAt: null,
   lastError: null,
   inFlight: false,
+  windowDays: DEFAULT_WINDOW_DAYS,
 };
-
-export function getQuakeState() {
-  return {
-    status: state.status,
-    quakes: state.quakes,
-    fetchedAt: state.fetchedAt,
-    lastError: state.lastError,
-  };
-}
 
 /* ---------- panel ---------- */
 
@@ -94,12 +87,14 @@ const panel = mountPanel({
   onToggleQuakes: (visible) => earthquakes.setVisible(visible),
   onToggleWeather: (enabled) => weather.setEnabled(enabled),
   onFilter: (minMag) => earthquakes.setFilter(minMag),
+  onWindow: (days) => {
+    state.windowDays = normalizeWindow(days);
+    refresh({ force: true });
+  },
   onSelectQuake: (id, { closeSheet } = {}) => {
     if (closeSheet) panel.close({ restoreFocus: false });
     earthquakes.focusQuake(id);
   },
-  getQuakes: () => state.quakes,
-  getStatus: () => getQuakeState(),
 });
 
 /* ---------- loading ---------- */
@@ -142,7 +137,7 @@ async function refresh({ force = false } = {}) {
   pushStatus();
 
   try {
-    const { quakes, fetchedAt } = await loadEarthquakes({ force });
+    const { quakes, fetchedAt } = await loadEarthquakes({ force, windowDays: state.windowDays });
     state.quakes = quakes;
     state.fetchedAt = fetchedAt;
     state.lastError = null;
@@ -150,6 +145,7 @@ async function refresh({ force = false } = {}) {
 
     earthquakes.setQuakes(quakes);
     panel.setQuakes(quakes);
+    panel.setWindow(state.windowDays);
     clearMapMessage();
   } catch (error) {
     state.lastError = error;

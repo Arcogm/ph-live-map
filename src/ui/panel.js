@@ -1,7 +1,28 @@
 import { formatManila, magnitudeBin } from "./format.js";
-import { emptyMessage, filterQuakes, panelStatusCopy, quakeRowCopy } from "./panel-state.js";
+import {
+  DEFAULT_WINDOW_DAYS,
+  countSummary,
+  emptyMessage,
+  filterQuakes,
+  normalizeWindow,
+  panelStatusCopy,
+  quakeBadges,
+  quakeRowCopy,
+  windowLabel,
+} from "./panel-state.js";
 
-export { emptyMessage, filterQuakes, panelStatusCopy, quakeRowCopy } from "./panel-state.js";
+export {
+  DEFAULT_WINDOW_DAYS,
+  WINDOWS,
+  countSummary,
+  emptyMessage,
+  filterQuakes,
+  normalizeWindow,
+  panelStatusCopy,
+  quakeBadges,
+  quakeRowCopy,
+  windowLabel,
+} from "./panel-state.js";
 
 const MAX_LIST = 8;
 
@@ -13,7 +34,7 @@ const MAG_COLORS = {
   unknown: "#94a3b8",
 };
 
-/** One list row: magnitude, place, and how long ago — full date on hover. */
+/** One list row: magnitude, place, badges, and how long ago — full date on hover. */
 function listRow(quake, onSelect) {
   const copy = quakeRowCopy(quake);
   const li = document.createElement("li");
@@ -38,24 +59,38 @@ function listRow(quake, onSelect) {
   time.title = copy.timeTitle;
 
   button.append(mag, place, time);
+
+  const badges = quakeBadges(quake);
+  if (badges.length) {
+    const row = document.createElement("ul");
+    row.className = "q-badges";
+    for (const badge of badges) {
+      const item = document.createElement("li");
+      item.className = `q-badge q-badge-${badge.kind}`;
+      item.textContent = badge.short;
+      item.title = badge.label;
+      row.append(item);
+    }
+    button.append(row);
+  }
+
   button.addEventListener("click", () => onSelect(quake.id));
   li.append(button);
   return li;
 }
 
 /**
- * Own the panel chrome: toggles, magnitude filter, refresh, status area,
- * recent list, and the mobile sheet. The caller supplies callbacks; the
- * panel never fetches.
+ * Own the panel chrome: toggles, magnitude filter, time window, refresh,
+ * status area, recent list, and the mobile sheet. The caller supplies
+ * callbacks; the panel never fetches.
  */
 export function mountPanel({
   onRefresh,
   onToggleQuakes,
   onToggleWeather,
   onFilter,
+  onWindow,
   onSelectQuake,
-  getQuakes,
-  getStatus,
 }) {
   const panel = document.getElementById("panel");
   const sheetButton = document.getElementById("controls-button");
@@ -64,24 +99,44 @@ export function mountPanel({
   const quakesToggle = document.getElementById("toggle-quakes");
   const weatherToggle = document.getElementById("toggle-weather");
   const filterSelect = document.getElementById("filter-mag");
+  const windowSelect = document.getElementById("window-days");
   const refreshButton = document.getElementById("refresh");
   const statusEl = document.getElementById("status");
   const listEl = document.getElementById("quake-list");
+  const windowNote = document.getElementById("window-note");
 
   let quakes = [];
   let filter = 0;
+  let windowDays = DEFAULT_WINDOW_DAYS;
   let lastStatus = { status: "idle", fetchedAt: null };
 
   function renderList() {
     listEl.replaceChildren();
-    const shown = filterQuakes(quakes, filter).slice(0, MAX_LIST);
+    const matched = filterQuakes(quakes, filter);
+    const shown = matched.slice(0, MAX_LIST);
 
     if (!shown.length) {
       const li = document.createElement("li");
       li.className = "list-empty";
       li.textContent =
-        emptyMessage({ status: lastStatus.status, filter, hasQuakes: quakes }) ??
+        emptyMessage({ status: lastStatus.status, filter, hasQuakes: quakes, windowDays }) ??
         (lastStatus.status === "idle" ? "Loading…" : "Nothing to show yet.");
+
+      if (lastStatus.status === "ready" && quakes.length && !matched.length) {
+        const reset = document.createElement("button");
+        reset.type = "button";
+        reset.className = "button button-small list-reset";
+        reset.textContent = "Show all magnitudes";
+        reset.addEventListener("click", () => {
+          filter = 0;
+          filterSelect.value = "0";
+          onFilter?.(0);
+          renderList();
+          renderStatus();
+        });
+        li.append(reset);
+      }
+
       listEl.append(li);
       return;
     }
@@ -95,6 +150,8 @@ export function mountPanel({
     const liveText = document.getElementById("live-text");
     liveStatus.dataset.state = copy.state;
     liveText.textContent = copy.text;
+
+    if (windowNote) windowNote.textContent = windowDays === 1 ? "24 h" : `${windowDays} days`;
 
     statusEl.classList.toggle("is-error", lastStatus.status === "error");
     statusEl.replaceChildren();
@@ -131,14 +188,20 @@ export function mountPanel({
 
     if (lastStatus.status === "empty") {
       const text = document.createElement("p");
-      text.textContent = "No earthquakes in the last 7 days.";
+      text.textContent = `No earthquakes in ${windowLabel(windowDays)}.`;
       statusEl.append(text);
       return;
     }
 
     if (lastStatus.status === "ready") {
       const text = document.createElement("p");
-      text.textContent = `${quakes.length} earthquake${quakes.length === 1 ? "" : "s"} in the last 7 days. Updated ${formatManila(lastStatus.fetchedAt)}.`;
+      text.textContent = countSummary({
+        total: quakes.length,
+        shown: filterQuakes(quakes, filter).length,
+        filter,
+        windowDays,
+        fetchedAt: lastStatus.fetchedAt,
+      });
       statusEl.append(text);
     }
   }
@@ -185,6 +248,10 @@ export function mountPanel({
     renderList();
     renderStatus();
   });
+  windowSelect.addEventListener("change", (event) => {
+    windowDays = normalizeWindow(event.currentTarget.value);
+    onWindow?.(windowDays);
+  });
   refreshButton.addEventListener("click", () => onRefresh?.());
 
   return {
@@ -205,6 +272,15 @@ export function mountPanel({
     },
     getFilter() {
       return filter;
+    },
+    setWindow(days) {
+      windowDays = normalizeWindow(days);
+      windowSelect.value = String(windowDays);
+      renderList();
+      renderStatus();
+    },
+    getWindow() {
+      return windowDays;
     },
     open: openSheet,
     close: closeSheet,

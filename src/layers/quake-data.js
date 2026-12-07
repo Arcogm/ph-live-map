@@ -1,4 +1,6 @@
+import { DEFAULT_WINDOW_DAYS, normalizeWindow } from "../ui/panel-state.js";
 import { createCache } from "../utils/cache.js";
+import { fetchWithTimeout } from "../utils/http.js";
 
 const USGS_ENDPOINT = "https://earthquake.usgs.gov/fdsnws/event/1/query";
 
@@ -8,7 +10,6 @@ const PH_BOX = {
   minlongitude: 116,
   maxlongitude: 128,
 };
-const WINDOW_DAYS = 7;
 
 const cache = createCache();
 
@@ -19,8 +20,10 @@ function ymd(date) {
   return `${year}-${month}-${day}`;
 }
 
-export function buildQuakeUrl(now = Date.now()) {
-  const start = new Date(now - WINDOW_DAYS * 24 * 60 * 60 * 1000);
+/** USGS query for the Philippine box over the selected window (7 days by default). */
+export function buildQuakeUrl(now = Date.now(), { windowDays = DEFAULT_WINDOW_DAYS } = {}) {
+  const days = normalizeWindow(windowDays);
+  const start = new Date(now - days * 24 * 60 * 60 * 1000);
   const url = new URL(USGS_ENDPOINT);
   url.searchParams.set("format", "geojson");
   url.searchParams.set("starttime", ymd(start));
@@ -32,7 +35,7 @@ export function buildQuakeUrl(now = Date.now()) {
   return url.toString();
 }
 
-/** USGS GeoJSON feature -> the fields the map popup uses, or null. */
+/** USGS GeoJSON feature -> the fields the map and list show, or null. */
 export function toQuake(feature) {
   if (!feature || feature.properties?.type !== "earthquake") return null;
 
@@ -49,23 +52,25 @@ export function toQuake(feature) {
     time: props.time,
     depthKm: typeof depth === "number" ? depth : null,
     url: props.url || null,
+    alert: typeof props.alert === "string" ? props.alert : null,
+    tsunami: props.tsunami === 1 || props.tsunami === true,
   };
 }
 
 /**
- * Fetch the last seven days of earthquakes. Results are cached for five
- * minutes; `force` skips the cache read (an explicit user refresh) but still
- * stores the response. Rejects on network and HTTP failure.
+ * Fetch earthquakes for the selected window. Results are cached per URL for
+ * five minutes; `force` skips the cache read (an explicit user refresh) but
+ * still stores the response. Rejects on network, HTTP, or timeout failure.
  */
-export async function loadEarthquakes({ force = false } = {}) {
-  const url = buildQuakeUrl();
+export async function loadEarthquakes({ force = false, windowDays = DEFAULT_WINDOW_DAYS } = {}) {
+  const url = buildQuakeUrl(Date.now(), { windowDays });
 
   if (!force) {
     const cached = cache.get(url);
     if (cached) return { ...cached, fromCache: true };
   }
 
-  const response = await fetch(url, { headers: { Accept: "application/geo+json" } });
+  const response = await fetchWithTimeout(url, { options: { headers: { Accept: "application/geo+json" } } });
   if (!response.ok) {
     throw new Error(`USGS responded ${response.status}`);
   }

@@ -17,6 +17,14 @@ test("quake url asks for 7 days of GeoJSON inside the Philippine box", () => {
   assert.equal(url.searchParams.get("orderby"), "time");
 });
 
+test("quake url honors the selected time window", () => {
+  const now = Date.UTC(2026, 10, 27, 8, 0, 0);
+  assert.equal(new URL(buildQuakeUrl(now, { windowDays: 1 })).searchParams.get("starttime"), "2026-11-26");
+  assert.equal(new URL(buildQuakeUrl(now, { windowDays: 30 })).searchParams.get("starttime"), "2026-10-28");
+  // Unsupported windows fall back to the default rather than making a bad query.
+  assert.equal(new URL(buildQuakeUrl(now, { windowDays: 99 })).searchParams.get("starttime"), "2026-11-20");
+});
+
 const feature = (overrides = {}) => ({
   type: "Feature",
   id: "us6000udqa",
@@ -47,7 +55,15 @@ test("toQuake maps the USGS feature fields the popup needs", () => {
     time: 1795709880760,
     depthKm: 61.2,
     url: "https://earthquake.usgs.gov/earthquakes/eventpage/us6000udqa",
+    alert: null,
+    tsunami: false,
   });
+});
+
+test("toQuake keeps the PAGER alert and tsunami flag", () => {
+  const quake = toQuake(feature({ properties: { alert: "orange", tsunami: 1 } }));
+  assert.equal(quake.alert, "orange");
+  assert.equal(quake.tsunami, true);
 });
 
 test("toQuake keeps unknown magnitudes instead of inventing one", () => {
