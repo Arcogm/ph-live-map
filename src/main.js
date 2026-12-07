@@ -2,7 +2,9 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
 import { loadEarthquakes, mountEarthquakes } from "./layers/earthquakes.js";
+import { mountLandMask } from "./layers/philippines-mask.js";
 import { mountWeather } from "./layers/weather.js";
+import philippinesGeo from "./data/philippines.geo.json";
 import { DEFAULT_WINDOW_DAYS, normalizeWindow } from "./ui/panel-state.js";
 import { mountFreshness } from "./ui/freshness.js";
 import { mountPanel } from "./ui/panel.js";
@@ -71,17 +73,26 @@ L.tileLayer(
   },
 ).addTo(map);
 
+// Labels get their own pane under the mask so that only labels on Philippine
+// ground (inside the mask holes) survive; foreign labels are painted over.
+map.createPane("labels").style.zIndex = "340";
+
 L.tileLayer(
   "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
   {
     maxZoom: 16,
     maxNativeZoom: 16,
-    pane: "overlayPane",
+    pane: "labels",
   },
 ).addTo(map);
 
 L.control.zoom({ position: "topright" }).addTo(map);
 L.control.scale({ position: "bottomleft", imperial: false }).addTo(map);
+
+// Hide the rest of the world: the basemap stays for the country's texture,
+// and a mask in its own pane (above tiles and labels, below quakes) paints
+// over everything that is not the Philippines.
+mountLandMask(map, philippinesGeo);
 
 /* ---------- layers ---------- */
 

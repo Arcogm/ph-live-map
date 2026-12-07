@@ -14,7 +14,7 @@ A small, fast dashboard that shows live earthquakes and click-anywhere weather o
 - **Quake popups** — place, magnitude, depth, and local time in Asia/Manila, plus **PAGER alert** (green/yellow/orange/red) and **tsunami** badges when USGS reports them.
 - **Weather on click** — current temperature, feels-like, rain, wind speed and direction, and coordinates for any point you click (Open-Meteo), plus a **7-day forecast** (high/low, condition, rain chance) and a **12-hour rain strip** from the same request.
 - **Place search** — a country-locked combobox in the panel: type a city or town ("Manila", "Baguio"), pick from Open-Meteo geocoding results (restricted to `countryCode=PH`), and the map flies there and opens the weather popup. Full keyboard support (Arrow keys, Enter, Escape), with a five-minute result cache. This gives keyboard users the same weather-on-a-place path that was previously click-only.
-- **Philippines only** — the map's pan is clamped to a box around the country and the minimum zoom is pinned to the level where that box fills the viewport, so the view can never drift or zoom out into the rest of Asia, on any screen size.
+- **Philippines only, on the map itself** — the pan box is clamped to the country and the minimum zoom is pinned to the level where that box fills the viewport, and a **land mask** paints every pixel that is not Philippine territory in the page background. The basemap still supplies the country's terrain and labels, but Vietnam, Taiwan, Indonesia and the open sea are gone, so the view is the archipelago and nothing else at any zoom or screen size.
 - **Honest freshness** — data is cached for five minutes; the brand shows Live / Updating / Stale / Offline, and the app keeps the last good data when a refresh fails. Every request has a **10-second timeout**, so a hung socket lands in the normal error state instead of spinning forever.
 - **Layer toggles and a magnitude filter** — All / 4.5+ / 5.5+ / 6.5+, plus a legend and a recent-earthquakes list that reads in relative time ("3 h ago") with the full Manila date on hover. The status count respects the filter (e.g. "1 earthquake at or above M 6.5 in the last 7 days (5 total)"), and an empty filter offers a one-click **Show all magnitudes** reset.
 - **Responsive and keyboard friendly** — the control panel collapses to a sheet on phones, and every control (including the quake list that opens popups) is reachable by keyboard.
@@ -50,6 +50,7 @@ Pushing to `main` deploys `dist/` to GitHub Pages through `.github/workflows/dep
 | --- | --- | --- |
 | [USGS Earthquake Catalog](https://earthquake.usgs.gov/fdsnws/event/1/) | Earthquake layer | Public domain, no key |
 | [Open-Meteo](https://open-meteo.com/) | Weather on click | Free for non-commercial use, no key |
+| [Natural Earth](https://www.naturalearthdata.com/) | Philippines outline for the land mask | Public domain |
 | [Esri Dark Gray Canvas](https://www.esri.com/) | Dark basemap and labels | Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors |
 | [Leaflet](https://leafletjs.com/) | Map library | BSD-2-Clause |
 
@@ -60,7 +61,10 @@ The design doc originally chose CARTO dark tiles. When building, CARTO began wat
 ## How it is put together
 
 - `index.html` — page shell, map container, control panel, credits.
-- `src/main.js` — map setup (Philippines-clamped bounds and zoom floor), tile layers, click routing, load and refresh state, time-window selection, and the search → fly → weather wiring.
+- `src/main.js` — map setup (Philippines-clamped bounds, zoom floor, mask, label pane), tile layers, click routing, load and refresh state, time-window selection, and the search → fly → weather wiring.
+- `src/layers/philippines-mask.js` — mounts the land mask: one Leaflet polygon whose outer ring covers the view and whose holes are the country's islands, rendered with `fill-rule: evenodd` between the label pane and the quake layer.
+- `src/layers/philippines-geo.js` — pure mask geometry: `buildMaskRings()` turns the country GeoJSON into that ring list and `isMasked()` answers "is this point painted" by evenodd parity, so the promise is testable without a browser.
+- `src/data/philippines.geo.json` — the country outline itself (Natural Earth 1:10m, public domain, simplified to 4,047 points), committed rather than fetched so the mask works offline and adds no runtime dependency.
 - `src/layers/earthquakes.js` — USGS fetch, quake model, and Leaflet layer with alert/tsunami badges.
 - `src/layers/quake-data.js` — USGS URL builder, window clamp, and `toQuake()` model.
 - `src/layers/weather.js` — Open-Meteo fetch, click pin, weather popup, 7-day forecast, and 12 h rain strip.
@@ -74,9 +78,13 @@ The design doc originally chose CARTO dark tiles. When building, CARTO began wat
 - `src/utils/http.js` — `fetchWithTimeout` (10 s `AbortController`) shared by both APIs.
 - `src/ui/format.js` — pure formatting helpers (Manila time, depth, compass, bins).
 
-Tests live in `test/` (`node --test`), including a contrast guard that reads the CSS tokens, so an inaccessible `--faint` fails CI rather than shipping, a `fetchWithTimeout` test that proves a hung request aborts, a `toWeather` test that pins the daily/hourly forecast mapping, and a `search` test that proves the geocoding query is locked to the Philippines.
+Tests live in `test/` (`node --test`), including a contrast guard that reads the CSS tokens, so an inaccessible `--faint` fails CI rather than shipping, a `fetchWithTimeout` test that proves a hung request aborts, a `toWeather` test that pins the daily/hourly forecast mapping, a `search` test that proves the geocoding query is locked to the Philippines, and a `philippines-mask` test that point-tests the mask against the shipped outline — Manila, Cebu, Davao and Palawan must stay visible while Taipei, Ho Chi Minh City, Manado and the surrounding seas must be painted over.
 
 To rebuild `docs/demo.gif` from frame PNGs: `node tools/make-demo-gif.mjs a.png b.png c.png` (no ffmpeg needed).
+
+To rebuild the country outline from Natural Earth: `node tools/build-philippines.mjs` (downloads the public-domain source, keeps the Philippines, drops islets and simplifies). `TOLERANCE`, `MIN_AREA` and `PRECISION` are environment overrides if you want a coarser or finer file.
+
+To regenerate the README screenshot: run `npm run preview`, open it in a headless Chromium with a remote-debugging port, then `node tools/make-screenshot.mjs <url> docs/screenshot.png`. `node tools/ascii-preview.mjs <png>` prints any screenshot as ASCII, which is how the map was checked without opening an image.
 
 ## Accessibility notes
 
@@ -90,5 +98,7 @@ All chrome is ordinary buttons, checkboxes, selects, and a standard combobox, so
 - The number in the status bar is a claim. Making it say "at or above M 6.5 … (5 total)" instead of a flat "5" was a one-function change that removed the most visible lie on the page.
 - Free tile providers change their terms without notice. Checking the actual tiles in a browser, not just the docs, caught CARTO's new watermark before it shipped.
 - Splitting pure fetch/format logic from Leaflet view code made the whole data layer testable with `node:test` and no DOM — and let me drive a headless browser to prove the badges and window selector without shipping a test dependency.
-- "Only the Philippines" is a behavior, not a center point. Clamping the pan box was the obvious half; the other half was pinning the minimum zoom to the level where the box fits, because a wide desktop viewport at a fixed zoom still shows Vietnam and Indonesia.
+- "Only the Philippines" is a behavior, not a center point. Clamping the pan box was the obvious half; the other half was pinning the minimum zoom to the level where the box fits, because a wide desktop viewport at a fixed zoom still shows Vietnam and Indonesia. It took a **mask** to finish the job — clamping tells the map where it may look, but the basemap still draws whatever is in frame, so the country is now cut out of a background-colored polygon and everything else is painted over.
+- Simplifying geography is a decision about zoom, not taste. A tolerance that looks fine on a 1,300 px desktop is 24 px of drift at the map's maximum zoom, so the outline is generated at the precision the app actually renders rather than by eye — and the generator is checked in so the number is reproducible.
+- A rendering test is only as good as its ground truth. The first screenshots "proved" the mask worked while quietly measuring the wrong thing; the check that counted was an A/B diff — screenshot with the mask, screenshot without it, and ask whether every pixel the mask paints is water according to the same GeoJSON the mask is built from.
 - A combobox that fires on every keystroke is a rate-limit bug waiting to happen, so search debounces, caches result URLs for five minutes, and ignores stale responses with a request id — the same pattern the quake refresh already used.

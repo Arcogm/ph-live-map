@@ -1,6 +1,6 @@
 # PH Live Map — Future Features
 
-**Analyzed:** 28 Nov 2026 · deployed site (`arcogm.github.io/ph-live-map`) + source at `ac8b3ea`
+**Analyzed:** 28 Nov 2026 · deployed site (`arcogm.github.io/ph-live-map`) + source at `ac8b3ea`; mask work re-analyzed 7 Dec 2026
 **Method:** read every source file, exercised the deployed app in a browser (desktop 1296×932 and phone 396×643), ran Lighthouse, and probed each candidate data source from inside the page so CORS is proven rather than assumed.
 
 Effort is sized for one developer working in this repo's existing stack (vanilla ES modules, Vite, Leaflet, `node:test`), not for a rewrite.
@@ -26,7 +26,9 @@ Measured gaps worth naming, because several features below are really "finish th
 - ~~No `AbortController` or timeout anywhere: a hung request leaves "Updating…" forever and `inFlight` true, blocking every retry.~~ — fixed: every request goes through `fetchWithTimeout` (10 s) and lands in the normal error state.
 - `isPhone` and popup padding are computed **once** at load, so rotating a phone keeps desktop padding.
 - Leaflet 1.9.4 **ignores the `ariaLabel` option** (`grep ariaLabel leaflet-src.js` → 0 hits). The quake circles are pointer-only; the panel list is the real keyboard path.
-- ~~The map could be panned and zoomed far past the Philippines.~~ — fixed: `maxBounds` clamps panning to the USGS box and the minimum zoom is pinned to the level where that box fits, so the view stays on the country at any viewport size.
+- ~~The map could be panned and zoomed far past the Philippines.~~ — fixed twice over: `maxBounds` clamps panning to the USGS box and the minimum zoom is pinned to the level where that box fits, and a **land mask** now paints the rest of the world in the page background, so only Philippine territory is visible at any zoom or viewport.
+- The basemap is still a world tile set behind that mask. The mask is a polygon, not a clip, so it costs one extra path in the DOM; a vector basemap (H5) would remove it entirely.
+- The committed outline is 73 KB raw / 25 KB gzipped, roughly a third of the JS payload. It is the price of working offline with no runtime dependency and no third-party request; a coarser outline or a build-time topojson step would shrink it.
 - No OG/Twitter card, no manifest, no LICENSE, no lint/format/PR CI.
 
 ---
@@ -57,6 +59,7 @@ Measured gaps worth naming, because several features below are really "finish th
 | --- | --- | --- | --- |
 | ~~M1~~ | ~~**7-day forecast + 12 h rain strip in the weather popup**~~ **done** | Same endpoint, `daily=`/`hourly=` fields verified working. The click popup now shows high/low, condition and rain chance for seven days plus a 12-hour rain-chance strip. | `layers/weather-data.js`, `layers/weather.js`, tests |
 | ~~M2~~ | ~~**Place search** (Open-Meteo geocoding, `countryCode=PH`) → fly + open weather~~ **done** | A country-locked combobox in the panel: type, Arrow/Enter/Escape, Enter selects and flies to the place with its weather popup. Fixes the "weather is click-only" limitation for keyboard users. The map is also clamped to the Philippine box, so it can no longer be panned or zoomed into Asia. | `ui/search.js`, `ui/search-data.js`, `index.html`, `src/main.js`, tests |
+| ~~M2b~~ | ~~**Land mask** — paint everything that is not the Philippines~~ **done** | The pan clamp stopped the map *looking* elsewhere but the basemap still drew Asia and the sea. The country is now cut out of a background-colored polygon whose holes are the islands, so only Philippine territory is visible at every zoom and viewport, with labels surviving inside the country. Verified by an A/B pixel diff against the shipped outline. | `layers/philippines-geo.js`, `layers/philippines-mask.js`, `data/philippines.geo.json`, `src/main.js`, `tools/build-philippines.mjs`, tests |
 | M3 | **Rain radar overlay + 50-minute scrubber** (RainViewer) | Verified CORS-open: 13 past frames, PNG tiles 200, infrared satellite available. The single biggest "this is live" upgrade, no key | new `layers/radar.js`, `index.html`, `ui/panel.js` |
 | M4 | **Basemap switcher** — Dark / Satellite / Topo / Light | All four Esri endpoints verified 200 keyless; also gives the light-mode the theme token set is already shaped for | `src/main.js`, `index.html`, `styles.css` |
 | M5 | **Air quality** (PM2.5, US AQI) in the click popup | Open-Meteo air-quality verified CORS-open, no key, same provider already credited | `layers/weather-data.js`, `layers/weather.js` |
@@ -128,9 +131,10 @@ Probed from inside the deployed page (so CORS is real, not inferred) and from th
 | L9 | `fetchWithTimeout` (10 s `AbortController`) on every request | this change | `test/http.test.js` (abort → `TimeoutError`, network error rethrown as-is) |
 | M1 | `daily=`/`hourly=` forecast: 7-day high/low + rain chance and a 12 h rain strip in the weather popup | this change | `test/weather.test.js` (`toWeather` maps daily + hourly, tolerates nulls); `test/format.test.js` (`shortWeekday`); headless browser at 360/396/1296 px: 12 bars + 7 rows, no console errors, popup fits |
 | M2 | Place search (Open-Meteo geocoding, `countryCode=PH`) that flies to a place and opens its weather; the map is clamped to the Philippine box | this change | `test/search.test.js` (URL is PH-locked, query trimming, dedupe, label) — 58 tests pass; headless Firefox: 6 results for "Manila", Arrow/Enter/Escape, popup with 7-day + 12 h strip, phone sheet closes on select, popup on-screen; panning and zoom-out stay inside the box on 396/1296/1920 px |
+| M2b | Land mask: the country is cut out of a background-colored polygon whose holes are the islands, so only the Philippines is visible at every zoom and viewport | this change | `test/philippines-mask.test.js` (7 PH cities visible, 6 foreign cities and the surrounding seas hidden; 62 tests pass). Headless Edge over CDP: A/B pixel diff (mask on vs mask off) at z5/z10/z11/z13 and 396/1280/1920/2560 px wide — every painted pixel is water per the shipped GeoJSON, zero painted inland, zero holes in the country; clicks still open the weather popup; 24 label tiles load in a pane below the mask |
 
 ## Keep, do not regress
 
-Five-minute TTL cache · "Live / Updating / Stale / Offline" honesty · keeping the last good payload on a failed refresh · `prefers-reduced-motion` guards · native `<button>`/`<select>`/`<label>` chrome · 58-test pure-logic suite · 10 s fetch timeout · no keys in repo or history · one `npm run build` to `dist/` · attribution in the footer and README · the map stays on the Philippines at every viewport size.
+Five-minute TTL cache · "Live / Updating / Stale / Offline" honesty · keeping the last good payload on a failed refresh · `prefers-reduced-motion` guards · native `<button>`/`<select>`/`<label>` chrome · pure-logic test suite (no DOM, no browser dependency in CI) · 10 s fetch timeout · no keys in repo or history · one `npm run build` to `dist/` · attribution in the footer and README · **only Philippine territory visible at every zoom and viewport size** (`test/philippines-mask.test.js` is the guard).
 
 Any feature that adds a key, a backend, or a third-party script should be measured against those.
