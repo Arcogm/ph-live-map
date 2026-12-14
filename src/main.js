@@ -14,8 +14,10 @@ import { mountWeather } from "./layers/weather.js";
 import { mountFreshness } from "./ui/freshness.js";
 import { SHEET_QUERY, mountPanel } from "./ui/panel.js";
 import { nearYouSection } from "./ui/near-you.js";
+import { filterQuakes } from "./ui/panel-state.js";
 import { quakeDetail } from "./ui/quake-detail.js";
 import { mountRadarBar } from "./ui/radar-bar.js";
+import { mountReplay } from "./ui/replay.js";
 import { mountSearch } from "./ui/search.js";
 import { mountToast, shareLink } from "./ui/share.js";
 import { buildSearch, parseView } from "./ui/url-state.js";
@@ -61,14 +63,16 @@ L.tileLayer(
 const sheetMedia = window.matchMedia(SHEET_QUERY);
 const panelEl = document.getElementById("panel");
 const panelHead = document.getElementById("panel-head");
-const radarBar = document.getElementById("radar-bar");
+const playbars = [...document.querySelectorAll(".playbar")]; // at most one is showing
 const CREDITS_HEIGHT = 56; // two attribution lines above the collapsed sheet
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+const playbarHeight = () => playbars.reduce((sum, bar) => sum + bar.offsetHeight, 0);
 
 /** Pixels the panel covers; on phones that depends on the sheet being open. */
 function insets({ sheetOpen = false } = {}) {
   if (sheetMedia.matches) {
-    const closed = panelHead.offsetHeight + CREDITS_HEIGHT + radarBar.offsetHeight;
+    const closed = panelHead.offsetHeight + CREDITS_HEIGHT + playbarHeight();
     return { left: 0, bottom: sheetOpen ? panelEl.offsetHeight : closed };
   }
   return { left: panelEl.offsetLeft + panelEl.offsetWidth, bottom: 0 };
@@ -175,6 +179,17 @@ sheetMedia.addEventListener("change", placeControls);
 
 /* ---------- rain radar ---------- */
 
+let fittedHeight = 0;
+
+/** On phones the bar takes space from the map, so refit the country to it. */
+function fitPlaybar() {
+  const height = playbarHeight();
+  if (height === fittedHeight) return;
+  fittedHeight = height;
+  document.documentElement.style.setProperty("--playbar", `${height}px`);
+  if (sheetMedia.matches) frameCountry({ move: atHome });
+}
+
 const radarToggle = document.getElementById("radar-toggle");
 const renderRadarBar = mountRadarBar({
   onTogglePlay: () => radar.togglePlay(),
@@ -183,18 +198,18 @@ const renderRadarBar = mountRadarBar({
 });
 const radar = mountRadar(map, {
   onChange: (snapshot) => {
-    const height = radarBar.offsetHeight;
     renderRadarBar(snapshot);
     if (radarToggle.ariaPressed !== String(snapshot.on)) {
       radarToggle.ariaPressed = String(snapshot.on);
       syncAddress();
     }
-    document.documentElement.style.setProperty("--radar-bar", `${radarBar.offsetHeight}px`);
-    // On phones the bar takes space from the map, so refit the country to it.
-    if (sheetMedia.matches && radarBar.offsetHeight !== height) frameCountry({ move: atHome });
+    fitPlaybar();
   },
 });
-radarToggle.addEventListener("click", () => radar.setOn(!radar.isOn()));
+radarToggle.addEventListener("click", () => {
+  replay.close(); // one playback at a time
+  radar.setOn(!radar.isOn());
+});
 
 /* ---------- state ---------- */
 
@@ -247,9 +262,14 @@ const panel = mountPanel({
   onFilter: (min) => {
     minMag = min;
     earthquakes.setFilter(min);
+    replay.setQuakes(filterQuakes(state.quakes, min));
     syncAddress();
   },
-  onWindow: (windowDays) => refresh({ windowDays }),
+  onWindow: (windowDays) => {
+    replay.close();
+    refresh({ windowDays });
+  },
+  onReplay: (quakes) => replay.start(quakes, state.windowDays),
   onSelectQuake: openQuake,
   onCloseDetail: () => {
     clearSelection();
@@ -258,6 +278,14 @@ const panel = mountPanel({
 });
 
 const earthquakes = mountEarthquakes(map, { onSelect: openQuake });
+const replay = mountReplay({
+  onTime: (time) => earthquakes.replayAt(time),
+  onOpen: () => {
+    radar.setOn(false);
+    fitPlaybar();
+  },
+  onClose: fitPlaybar,
+});
 const weather = mountWeather(map, {
   onOpen: (detail) => {
     clearSelection({ keepPin: true });
@@ -276,6 +304,7 @@ const volcanoes = mountVolcanoes(map, {
 
 /** Take the last detail's marks off the map before drawing the next one's. */
 function clearSelection({ keepPin = false } = {}) {
+  replay.pause();
   if (!keepPin) weather.clear();
   shakeMap.clear();
   earthquakes.select(null);
@@ -454,6 +483,7 @@ async function refresh({ force = false, windowDays = state.windowDays } = {}) {
     const first = state.fetchedAt == null;
     Object.assign(state, { quakes, fetchedAt, windowDays, status: quakes.length ? "ready" : "empty" });
     earthquakes.setQuakes(quakes, windowDays);
+    replay.setQuakes(filterQuakes(quakes, minMag));
     panel.update(state);
     syncAddress();
     // The sheet header grows once it has a latest quake to show.
@@ -478,6 +508,7 @@ function restore(target, { near = false, loading = null } = {}) {
   document.title = APP_TITLE;
   panel.setFilter(target.mag);
   radar.setOn(target.radar);
+  if (target.days !== state.windowDays || target.radar) replay.close();
   const list = target.days === state.windowDays ? loading : refresh({ windowDays: target.days });
   if (target.at) openPlace(target.at, { minZoom: PLACE_ZOOM });
   else if (near && visitor) showNearYou();

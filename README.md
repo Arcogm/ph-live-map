@@ -4,7 +4,7 @@ A small, fast dashboard that shows live earthquakes and click-anywhere weather o
 
 ![PH Live Map: an earthquake list beside a map of the Philippines with earthquake circles](docs/screenshot.png)
 
-![Demo: the 30-day list, an earthquake's details, and the weather for Baguio](docs/demo.gif)
+![Demo: the 30-day list, an earthquake's shaking map, the weather for Baguio, and the replay](docs/demo.gif)
 
 **Live demo:** https://arcogm.github.io/ph-live-map/
 
@@ -14,6 +14,7 @@ A small, fast dashboard that shows live earthquakes and click-anywhere weather o
 - **Earthquakes first** — the panel leads with the count, the strongest quake, and a newest-first list. Picking a quake, in the list or on the map, opens its details in the panel (magnitude, depth, Manila time, coordinates, **PAGER alert** and **tsunami** badges, USGS link) and brings it into view. Circles fade with age, so the newest stand out.
 - **Did it affect people?** — each quake shows felt reports and its nearest cities. When USGS has made a shaking estimate, the app also shows how many people it reached, the hardest-hit towns, and the **ShakeMap colored onto Philippine land**. When USGS has nothing, it says so.
 - **Near me** — one press shows the three nearest recent earthquakes and the local weather, and adds your distance to every quake's details. The browser asks first. Your position is rounded to about 1 km, kept in memory only, and used for the Open-Meteo request and for loading that part of the map.
+- **Replay** — plays the selected time window in 15 seconds, so you can watch a month of earthquakes happen in order. It follows the magnitude filter, and can be paused and scrubbed.
 - **Shareable links** — the address always matches the view: time window, magnitude filter, radar, and the open quake or place. Back and Forward step through what you opened, and old quakes still open after they leave the list. "Near you" is never written into a link.
 - **Active volcanoes** — triangles for the Philippine volcanoes NASA lists as active, with a direct link to PHIVOLCS for the alert level. The app never states a level itself, because no source it can read keeps one current.
 - **Rain radar** — the last two hours of rain in 10-minute steps, with play, pause, and a time slider. Areas no radar reaches (Palawan, for one) are shaded and labelled, so a gap never reads as clear skies.
@@ -88,6 +89,7 @@ The design doc originally chose CARTO dark tiles. When building, CARTO began wat
 - `src/ui/sheet.js` — the phone bottom sheet: drag, tap, and keyboard.
 - `src/ui/viewport.js` — pure math for keeping a point clear of the panel.
 - `src/ui/panel-state.js` — pure panel logic: filtering, summary line, badges, row copy, empty messages.
+- `src/ui/replay.js`, `src/ui/replay-data.js` — the replay clock and controls, and the pure timing behind them.
 - `src/ui/url-state.js`, `src/ui/share.js` — the view to address mapping (pure), and the share button.
 - `src/ui/freshness.js` — the five-minute staleness check and silent background refresh.
 - `src/utils/locate.js`, `src/utils/geo.js`, `src/ui/near-you.js` — the visitor's rounded position, distances, and the "Near you" section.

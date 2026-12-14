@@ -81,7 +81,12 @@
             </fieldset>
           </div>
 
-          <div id="status" class="status" role="status" aria-live="polite"></div>
+          <div class="list-head">
+            <div id="status" class="status" role="status" aria-live="polite"></div>
+            <button id="replay-start" class="button replay-start" type="button" hidden>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2v12l10-6z" /></svg>Replay
+            </button>
+          </div>
           <ul id="quake-list" class="quake-list" aria-label="Earthquakes, newest first"></ul>
 
           <fieldset class="layers">
@@ -131,14 +136,14 @@
       Rain radar
     </button>
 
-    <section id="radar-bar" class="radar-bar" aria-label="Rain radar" hidden>
+    <section id="radar-bar" class="playbar" aria-label="Rain radar" hidden>
       <div id="radar-player">
-        <div class="radar-controls">
-          <button id="radar-play" class="icon-button radar-play" type="button" aria-label="Play the last two hours">
+        <div class="playbar-controls">
+          <button id="radar-play" class="icon-button playbar-play" type="button" aria-label="Play the last two hours">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path class="icon-play" d="M5 3.2v9.6L12.6 8z" /><path class="icon-pause" d="M5.5 3.5v9M10.5 3.5v9" /></svg>
           </button>
-          <input id="radar-slider" class="radar-slider" type="range" min="0" max="12" step="1" value="12" aria-label="Radar time" />
-          <p id="radar-time" class="radar-time"></p>
+          <input id="radar-slider" class="playbar-slider" type="range" min="0" max="12" step="1" value="12" aria-label="Radar time" />
+          <p id="radar-time" class="playbar-time"></p>
         </div>
         <div class="radar-key">
           <span>Light</span>
@@ -150,6 +155,19 @@
       <div id="radar-message" class="radar-message" role="status">
         <p id="radar-message-text"></p>
         <button id="radar-retry" class="button" type="button" hidden>Try again</button>
+      </div>
+    </section>
+
+    <section id="replay-bar" class="playbar" aria-label="Earthquake replay" hidden>
+      <div class="playbar-controls replay-controls">
+        <button id="replay-play" class="icon-button playbar-play" type="button" aria-label="Play">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path class="icon-play" d="M5 3.2v9.6L12.6 8z" /><path class="icon-pause" d="M5.5 3.5v9M10.5 3.5v9" /></svg>
+        </button>
+        <input id="replay-slider" class="playbar-slider" type="range" min="0" max="1000" step="1" value="0" aria-label="Replay time" />
+        <p id="replay-time" class="playbar-time"></p>
+        <button id="replay-close" class="icon-button" type="button" aria-label="Close the replay" title="Close the replay">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg>
+        </button>
       </div>
     </section>
 

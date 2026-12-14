@@ -473,6 +473,32 @@ button {
   gap: 9px;
 }
 
+.list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0 2px;
+  min-height: 36px;
+}
+
+.list-head .status {
+  flex: 1;
+  margin: 0;
+}
+
+.replay-start {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.replay-start svg {
+  width: 11px;
+  height: 11px;
+  fill: currentColor;
+}
+
 /* ---------- quake list ---------- */
 
 .quake-list {
@@ -1143,6 +1169,9 @@ button {
   color: var(--faint);
   font-size: 11px;
   margin: 0 10px 4px;
+  max-width: calc(100vw - 380px); /* wraps rather than run under the panel */
+  white-space: normal;
+  text-align: right;
 }
 
 #map .leaflet-control-attribution a {
@@ -1183,9 +1212,9 @@ button {
   transform: translate(-50%, 0);
 }
 
-/* ---------- rain radar playback ---------- */
+/* ---------- playback bar: rain radar and earthquake replay ---------- */
 
-.radar-bar {
+.playbar {
   --free: calc(100vw - 356px); /* what the panel leaves */
   position: fixed;
   top: 16px;
@@ -1201,38 +1230,42 @@ button {
 }
 
 @starting-style {
-  .radar-bar {
+  .playbar {
     opacity: 0;
     transform: translateY(-8px);
   }
 }
 
-.radar-controls {
+.playbar-controls {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) 74px;
   align-items: center;
   gap: 8px;
 }
 
-.radar-play {
+.replay-controls {
+  grid-template-columns: auto minmax(0, 1fr) 62px auto;
+}
+
+.playbar-play {
   color: var(--ink);
 }
 
-.radar-play .icon-play {
+.playbar-play .icon-play {
   fill: currentColor;
 }
 
-.radar-play .icon-pause,
-.radar-play.is-playing .icon-play {
+.playbar-play .icon-pause,
+.playbar-play.is-playing .icon-play {
   display: none;
 }
 
-.radar-play.is-playing .icon-pause {
+.playbar-play.is-playing .icon-pause {
   display: inline;
   stroke-width: 2.6;
 }
 
-.radar-slider {
+.playbar-slider {
   appearance: none;
   width: 100%;
   height: 24px;
@@ -1241,19 +1274,19 @@ button {
   cursor: pointer;
 }
 
-.radar-slider::-webkit-slider-runnable-track {
+.playbar-slider::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 2px;
   background: linear-gradient(to right, var(--ink) var(--done, 100%), #4a545f var(--done, 100%));
 }
 
-.radar-slider::-moz-range-track {
+.playbar-slider::-moz-range-track {
   height: 4px;
   border-radius: 2px;
   background: linear-gradient(to right, var(--ink) var(--done, 100%), #4a545f var(--done, 100%));
 }
 
-.radar-slider::-webkit-slider-thumb {
+.playbar-slider::-webkit-slider-thumb {
   appearance: none;
   width: 16px;
   height: 16px;
@@ -1262,7 +1295,7 @@ button {
   background: var(--ink);
 }
 
-.radar-slider::-moz-range-thumb {
+.playbar-slider::-moz-range-thumb {
   width: 16px;
   height: 16px;
   border: 0;
@@ -1270,7 +1303,7 @@ button {
   background: var(--ink);
 }
 
-.radar-time {
+.playbar-time {
   margin: 0;
   font-weight: 600;
   line-height: 1.25;
@@ -1278,14 +1311,14 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-.radar-time span {
+.playbar-time span {
   display: block;
   font-size: 12px;
   font-weight: 400;
   color: var(--muted);
 }
 
-.radar-time.is-loading {
+.playbar-time.is-loading {
   color: var(--faint);
 }
 
@@ -1336,13 +1369,13 @@ button {
 
 /* Too narrow beside the map controls: run it along the bottom instead. */
 @media (min-width: 760px) and (max-width: 1000px) {
-  .radar-bar {
+  .playbar {
     inset: auto 12px 12px 372px;
     width: auto;
   }
 
   #map .leaflet-bottom {
-    bottom: calc(var(--radar-bar, 0px) * 1.2);
+    bottom: calc(var(--playbar, 0px) * 1.2);
   }
 }
 
@@ -1413,13 +1446,13 @@ button {
     padding-block: 9px;
   }
 
-  .radar-bar {
+  .playbar {
     inset: auto 8px calc(var(--peek) + 8px);
     width: auto;
   }
 
   #map .leaflet-bottom {
-    bottom: calc(var(--peek) + var(--radar-bar, 0px));
+    bottom: calc(var(--peek) + var(--playbar, 0px));
     right: 0;
   }
 
@@ -1431,7 +1464,8 @@ button {
   }
 
   #map .leaflet-control-attribution {
-    white-space: normal;
+    max-width: none;
+    text-align: left;
   }
 }
 

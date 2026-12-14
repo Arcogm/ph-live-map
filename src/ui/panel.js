@@ -30,6 +30,7 @@ export function mountPanel({
   onWindow,
   onSelectQuake,
   onCloseDetail,
+  onReplay,
 }) {
   const byId = (id) => document.getElementById(id);
   const panel = byId("panel");
@@ -150,6 +151,8 @@ export function mountPanel({
   function render() {
     renderStatus();
     renderList();
+    // Two quakes are the least that make a sequence.
+    byId("replay-start").hidden = filterQuakes(quakes, filter).length < 2;
   }
 
   /* ---- detail view ---- */
@@ -183,6 +186,15 @@ export function mountPanel({
 
   /* ---- controls ---- */
 
+  byId("replay-start").addEventListener("click", () => {
+    const toggle = byId("toggle-quakes");
+    if (!toggle.checked) {
+      toggle.checked = true;
+      onToggleQuakes?.(true);
+    }
+    sheet.setOpen(false); // on a phone the sheet would cover the map
+    onReplay?.(filterQuakes(quakes, filter));
+  });
   byId("toggle-quakes").addEventListener("change", (event) => onToggleQuakes?.(event.currentTarget.checked));
   byId("toggle-volcanoes").addEventListener("change", (event) => onToggleVolcanoes?.(event.currentTarget.checked));
   byId("toggle-weather").addEventListener("change", (event) => onToggleWeather?.(event.currentTarget.checked));
