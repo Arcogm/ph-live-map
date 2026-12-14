@@ -43,14 +43,14 @@ Measured gaps worth naming, because several features below are really "finish th
 | ~~L4~~ | ~~**Relative times in the recent list** — "3 h ago", full date on hover~~ **done** | Rows now carry a relative time, hover/popup title, and a spoken label | `ui/panel.js`, `ui/panel-state.js`, tests |
 | ~~L5~~ | ~~**Alert badges** — surface USGS `alert` (green/yellow/orange/red) and `tsunami` flag in popup + list row~~ **done** | `toQuake()` keeps `alert`/`tsunami`; both render as chips in the popup and list row, and join the spoken label | `layers/quake-data.js`, `layers/earthquakes.js`, `ui/panel.js` |
 | ~~L6~~ | ~~**Time window selector** — 24 h / 7 d / 30 d~~ **done** | A "Time window" select drives the USGS `starttime`; switching 7 d → 30 d took the live count from 2 to 36 events | `layers/quake-data.js`, `index.html`, `ui/panel.js`, tests |
-| L7 | **Dead code and duplication pass** | `MAG_COLORS` ×2, unused imports/props, unused `formatManilaFull`/`getPin` — a reviewer reads exactly this | `ui/panel.js`, `layers/earthquakes.js`, `layers/weather.js` |
+| ~~L7~~ | ~~**Dead code and duplication pass**~~ **done** | `MAG_COLORS` ×2, unused imports/props, unused `formatManilaFull`/`getPin` — a reviewer reads exactly this | `ui/panel.js`, `layers/earthquakes.js`, `layers/weather.js` |
 | L8 | **Link previews** — `og:image`, `twitter:card`, 1200×630 render, `manifest.webmanifest`, `apple-touch-icon` | The app is linked from a portfolio; right now it shares as a bare URL | `index.html`, `docs/`, `tools/` |
 | ~~L9~~ | ~~**Fetch timeout** — `AbortController` + 10 s, then a normal error state~~ **done** | All fetches go through `fetchWithTimeout`; a hung request aborts at 10 s into the normal error state | `utils/http.js`, `layers/quake-data.js`, `layers/weather-data.js`, tests |
 | L10 | **Preconnect** to the Esri tile host | 40+ tile requests start cold; one `<link rel="preconnect">` is free | `index.html` |
 | L11 | **Remember toggles and filter** in `localStorage` | Returning visitors re-pick their magnitude filter every time | `ui/panel.js`, `utils/storage.js` |
 | L12 | **MIT LICENSE + repo topics** | A public portfolio repo with no license is a small credibility miss | repo root |
 | L13 | **Zoom range** — allow 16 instead of capping at 13 | Tiles serve 16; the current cap stops at city scale | `src/main.js` (one line) |
-| L14 | **Recompute phone padding on resize** | Rotation currently keeps the other layout's popup padding | `src/main.js` |
+| ~~L14~~ | ~~**Recompute phone padding on resize**~~ **done** | Rotation currently keeps the other layout's popup padding | `src/main.js` |
 | L15 | **Privacy-friendly freshness copy** — "next check in 2 min" | Reinforces the freshness story the README already sells | `ui/panel.js` |
 
 ## Medium effort
@@ -60,11 +60,11 @@ Measured gaps worth naming, because several features below are really "finish th
 | ~~M1~~ | ~~**7-day forecast + 12 h rain strip in the weather popup**~~ **done** | Same endpoint, `daily=`/`hourly=` fields verified working. The click popup now shows high/low, condition and rain chance for seven days plus a 12-hour rain-chance strip. | `layers/weather-data.js`, `layers/weather.js`, tests |
 | ~~M2~~ | ~~**Place search** (Open-Meteo geocoding, `countryCode=PH`) → fly + open weather~~ **done** | A country-locked combobox in the panel: type, Arrow/Enter/Escape, Enter selects and flies to the place with its weather popup. Fixes the "weather is click-only" limitation for keyboard users. The map is also clamped to the Philippine box, so it can no longer be panned or zoomed into Asia. | `ui/search.js`, `ui/search-data.js`, `index.html`, `src/main.js`, tests |
 | ~~M2b~~ | ~~**Land mask** — paint everything that is not the Philippines~~ **done** | The pan clamp stopped the map *looking* elsewhere but the basemap still drew Asia and the sea. The country is now cut out of a background-colored polygon whose holes are the islands, so only Philippine territory is visible at every zoom and viewport, with labels surviving inside the country. Verified by an A/B pixel diff against the shipped outline. | `layers/philippines-geo.js`, `layers/philippines-mask.js`, `data/philippines.geo.json`, `src/main.js`, `tools/build-philippines.mjs`, tests |
-| M3 | **Rain radar overlay + 50-minute scrubber** (RainViewer) | Verified CORS-open: 13 past frames, PNG tiles 200, infrared satellite available. The single biggest "this is live" upgrade, no key | new `layers/radar.js`, `index.html`, `ui/panel.js` |
+| ~~M3~~ | **Rain radar overlay + scrubber** (RainViewer, done) | Verified CORS-open: 13 past frames, PNG tiles 200, infrared satellite available. The single biggest "this is live" upgrade, no key | new `layers/radar.js`, `index.html`, `ui/panel.js` |
 | M4 | **Basemap switcher** — Dark / Satellite / Topo / Light | All four Esri endpoints verified 200 keyless; also gives the light-mode the theme token set is already shaped for | `src/main.js`, `index.html`, `styles.css` |
 | M5 | **Air quality** (PM2.5, US AQI) in the click popup | Open-Meteo air-quality verified CORS-open, no key, same provider already credited | `layers/weather-data.js`, `layers/weather.js` |
-| M6 | **Deep links + share** — filter, window, layers, and pin in the URL; copy-link button | Web Interface Guidelines call this out; also makes a demo link in a portfolio shareable as "the 6.5+ view" | `src/main.js`, `ui/panel.js` |
-| M7 | **Quake detail sheet** — ShakeMap intensity thumbnail, MMI, felt reports, PAGER alert, tectonic summary | `?eventid=` detail verified (200, 46 KB, products `shakemap`/`dyfi`/`losspager` present). Zero new providers, high "wow" | new `layers/quake-detail.js`, `layers/earthquakes.js` |
+| ~~M6~~ | **Deep links + share** (done) — filter, window, layers, and pin in the URL; copy-link button | Web Interface Guidelines call this out; also makes a demo link in a portfolio shareable as "the 6.5+ view" | `src/main.js`, `ui/panel.js` |
+| ~~M7~~ | **Quake detail sheet** (done) — ShakeMap intensity thumbnail, MMI, felt reports, PAGER alert, tectonic summary | `?eventid=` detail verified (200, 46 KB, products `shakemap`/`dyfi`/`losspager` present). Zero new providers, high "wow" | new `layers/quake-detail.js`, `layers/earthquakes.js` |
 | M8 | **Offline shell** — service worker + persisted last-good payload | The app already keeps data on failure; a phone on EDGE should open instantly instead of showing the error card | new `src/sw.js`, `src/main.js` |
 | M9 | **Quality gates in CI** — ESLint + Prettier + Playwright smoke (loads, 0 console errors, filter, forced-offline retry) | Deploy already runs tests; nothing runs on PRs, and the browser checks that caught the CARTO watermark are manual today | `.github/workflows/`, `test/`, configs |
 | M10 | **Significance view** — sort/list by USGS `sig`, "biggest this month" | `orderby=magnitude` and `sig`/`felt` are available; gives the list a reason to exist beyond a log | `layers/quake-data.js`, `ui/panel.js` |
@@ -138,3 +138,16 @@ Probed from inside the deployed page (so CORS is real, not inferred) and from th
 Five-minute TTL cache · "Live / Updating / Stale / Offline" honesty · keeping the last good payload on a failed refresh · `prefers-reduced-motion` guards · native `<button>`/`<select>`/`<label>` chrome · pure-logic test suite (no DOM, no browser dependency in CI) · 10 s fetch timeout · no keys in repo or history · one `npm run build` to `dist/` · attribution in the footer and README · **only Philippine territory visible at every zoom and viewport size** (`test/philippines-mask.test.js` is the guard).
 
 Any feature that adds a key, a backend, or a third-party script should be measured against those.
+
+## Layout redesign (14 Dec 2026)
+
+Design and plan: `docs/superpowers/plans/2026-12-14-layout-redesign.md`. It also closes **L7** (duplicate `MAG_COLORS`, dead exports and props) and **L14** (popup padding after rotation; popups are gone).
+
+Agreed next steps, one at a time:
+
+1. ~~**M7** quake details: shaking intensity, felt reports, nearest cities~~ **done** (`docs/superpowers/plans/2026-12-14-quake-details.md`)
+2. ~~**M3** rain radar with playback~~ **done** (`docs/superpowers/plans/2026-12-14-rain-radar.md`)
+3. ~~Near me: local weather and distance to recent quakes~~ **done** (`docs/superpowers/plans/2026-12-14-near-me.md`)
+4. ~~**M6** shareable links~~ **done** (`docs/superpowers/plans/2026-12-14-shareable-links.md`)
+5. **M13** volcano activity
+6. **M12** 30-day replay

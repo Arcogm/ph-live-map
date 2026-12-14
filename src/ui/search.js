@@ -22,7 +22,7 @@ export function mountSearch({ onSelect } = {}) {
   const list = document.getElementById("place-results");
   const status = document.getElementById("search-status");
 
-  if (!form || !input || !list) return { focus() {} };
+  if (!form || !input || !list) return { announce() {} };
 
   let places = [];
   let active = -1;
@@ -30,8 +30,11 @@ export function mountSearch({ onSelect } = {}) {
   let timer = null;
   const optionIds = new Map();
 
-  function announce(message) {
-    if (status) status.textContent = message;
+  /** Spoken always; shown only when the visitor needs to act on it. */
+  function announce(message, { visible = false } = {}) {
+    if (!status) return;
+    status.textContent = message;
+    status.classList.toggle("sr-only", !visible);
   }
 
   function optionId(place) {
@@ -73,7 +76,7 @@ export function mountSearch({ onSelect } = {}) {
     if (!places.length) {
       list.hidden = true;
       setExpanded(input, false);
-      announce(`No places in the Philippines match “${query}”.`);
+      announce(`No places in the Philippines match “${query}”.`, { visible: true });
       return;
     }
 
@@ -108,7 +111,7 @@ export function mountSearch({ onSelect } = {}) {
   function select(place) {
     input.value = placeLabel(place);
     close();
-    announce(`${place.name} selected.`);
+    announce(""); // the detail view takes focus and names the place
     onSelect?.(place);
   }
 
@@ -133,7 +136,7 @@ export function mountSearch({ onSelect } = {}) {
       places = [];
       list.hidden = true;
       setExpanded(input, false);
-      announce("Couldn't search for places. Check your connection and try again.");
+      announce("Couldn't search for places. Check your connection and try again.", { visible: true });
     }
   }
 
@@ -184,12 +187,5 @@ export function mountSearch({ onSelect } = {}) {
     if (!form.contains(event.relatedTarget)) close();
   });
 
-  return {
-    focus() {
-      input.focus();
-    },
-    setValue(value) {
-      input.value = String(value ?? "");
-    },
-  };
+  return { announce };
 }

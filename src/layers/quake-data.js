@@ -1,5 +1,6 @@
 import { DEFAULT_WINDOW_DAYS, normalizeWindow } from "../ui/panel-state.js";
 import { createCache } from "../utils/cache.js";
+import { inCoverage } from "../utils/geo.js";
 import { fetchWithTimeout } from "../utils/http.js";
 
 const USGS_ENDPOINT = "https://earthquake.usgs.gov/fdsnws/event/1/query";
@@ -54,7 +55,19 @@ export function toQuake(feature) {
     url: props.url || null,
     alert: typeof props.alert === "string" ? props.alert : null,
     tsunami: props.tsunami === 1 || props.tsunami === true,
+    felt: props.felt ?? null, // people who reported feeling it
+    cdi: props.cdi ?? null, // strongest reported intensity
+    mmi: props.mmi ?? null, // strongest estimated intensity (ShakeMap)
   };
+}
+
+/**
+ * USGS `starttime` is sent as a date, so the response can reach back most of
+ * an extra day. Trim it to the window the visitor picked.
+ */
+export function withinWindow(quakes, windowDays, now = Date.now()) {
+  const start = now - windowDays * 24 * 60 * 60 * 1000;
+  return quakes.filter((quake) => quake.time == null || quake.time >= start);
 }
 
 /**
@@ -76,9 +89,31 @@ export async function loadEarthquakes({ force = false, windowDays = DEFAULT_WIND
   }
 
   const data = await response.json();
-  const quakes = (data.features ?? []).map(toQuake).filter(Boolean);
+  const all = (data.features ?? []).map(toQuake).filter(Boolean);
+  const quakes = withinWindow(all, normalizeWindow(windowDays));
   const result = { quakes, fetchedAt: Date.now() };
   cache.set(url, result);
 
   return { ...result, fromCache: false };
+}
+
+/** USGS query for one event with its products (ShakeMap, PAGER, and so on). */
+export function buildDetailUrl(id) {
+  const url = new URL(USGS_ENDPOINT);
+  url.searchParams.set("format", "geojson");
+  url.searchParams.set("eventid", id);
+  return url.toString();
+}
+
+/**
+ * One quake by id, for links to quakes that have left the time window. Null
+ * when USGS does not know the id or the quake is off this map; rejects when
+ * the answer could not be fetched.
+ */
+export async function loadQuake(id) {
+  const response = await fetchWithTimeout(buildDetailUrl(id));
+  if ([204, 400, 404].includes(response.status)) return null;
+  if (!response.ok) throw new Error(`USGS responded ${response.status}`);
+  const quake = toQuake(await response.json());
+  return quake && inCoverage(quake) ? quake : null;
 }

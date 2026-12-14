@@ -7,7 +7,7 @@
       name="description"
       content="Live earthquakes and click-anywhere weather on a dark map of the Philippines. Data from USGS and Open-Meteo."
     />
-    <meta name="theme-color" content="#0b0f14" />
+    <meta name="theme-color" content="#0a1926" />
     <title>PH Live Map — Earthquakes &amp; Weather</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230b0f14'/><circle cx='16' cy='16' r='4' fill='%23fbbf24'/><circle cx='16' cy='16' r='9' fill='none' stroke='%23fbbf24' stroke-opacity='.45' stroke-width='2'/></svg>" />
     <link rel="stylesheet" href="/src/styles.css" />
@@ -16,34 +16,34 @@
     <a class="skip-link" href="#panel">Skip to controls</a>
     <main id="map" aria-label="Map of the Philippines showing recent earthquakes"></main>
 
-    <div id="brand" class="card brand">
-      <div class="brand-row">
-        <span class="brand-mark" aria-hidden="true"></span>
-        <h1>PH Live Map</h1>
-      </div>
-      <p class="brand-sub">Live earthquakes &amp; weather · Philippines</p>
-      <p id="live-status" class="live-status" role="status" aria-live="polite">
-        <span class="dot" aria-hidden="true"></span>
-        <span id="live-text">Starting…</span>
-      </p>
-    </div>
-
-    <button id="controls-button" class="controls-button" type="button" aria-expanded="false" aria-controls="panel">
-      Controls
-    </button>
-
-    <aside id="panel" class="card panel" aria-label="Map controls">
-      <div class="panel-scroll">
-        <div class="panel-head">
-          <h2>Controls</h2>
-          <button id="panel-close" class="icon-button" type="button" aria-label="Close controls">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" /></svg>
+    <aside id="panel" class="panel" aria-label="Earthquakes and weather">
+      <header id="panel-head" class="panel-head">
+        <button id="sheet-toggle" class="sheet-toggle" type="button" aria-expanded="false" aria-controls="panel-content">
+          <span class="sheet-grip" aria-hidden="true"></span>
+        </button>
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <div>
+            <h1>PH Live Map</h1>
+            <p id="live-status" class="live-status" role="status" aria-live="polite">
+              <span class="dot" aria-hidden="true"></span>
+              <span id="live-text">Starting…</span>
+            </p>
+          </div>
+          <button id="share" class="icon-button" type="button" aria-label="Share this view" title="Share this view">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10V1.8M5 4.5 8 1.5l3 3M5 7H3.2v7.3h9.6V7H11" /></svg>
+          </button>
+          <button id="refresh" class="icon-button" type="button" aria-label="Refresh earthquakes" title="Refresh earthquakes">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9" /><path d="M13.5 1.8v3h-3" /></svg>
           </button>
         </div>
+        <div id="latest" class="latest" hidden></div>
+      </header>
 
-        <div class="group search">
-          <label class="select-label" for="place-input">Find a place</label>
+      <div id="panel-content" class="panel-content">
+        <section id="view-list" aria-label="Recent earthquakes" tabindex="-1">
           <form id="place-search" class="search-form" role="search" autocomplete="off">
+            <label class="sr-only" for="place-input">Find a place in the Philippines</label>
             <div class="search-field">
               <svg class="search-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5 14 14" /></svg>
               <input
@@ -54,94 +54,99 @@
                 aria-autocomplete="list"
                 aria-expanded="false"
                 aria-controls="place-results"
-                aria-describedby="search-hint"
-                placeholder="City or town in the Philippines"
+                placeholder="Weather in a city or town"
                 spellcheck="false"
               />
+              <button id="locate" class="icon-button locate" type="button" aria-label="Weather and earthquakes near me" title="Weather and earthquakes near me">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.5" /><path d="M8 1v2.5M8 12.5V15M1 8h2.5M12.5 8H15" /></svg>
+              </button>
             </div>
-            <p id="search-hint" class="search-hint">Search places in the Philippines, then press Enter.</p>
             <ul id="place-results" class="search-results" role="listbox" aria-label="Matching places" hidden></ul>
-            <p id="search-status" class="sr-only" role="status" aria-live="polite"></p>
+            <p id="search-status" class="search-status sr-only" role="status" aria-live="polite"></p>
           </form>
-        </div>
 
-        <fieldset class="group">
-          <legend>Layers</legend>
-          <label class="check">
-            <input id="toggle-quakes" type="checkbox" checked />
-            <span>Earthquakes</span>
-            <span class="check-note">USGS · <span id="window-note">7 days</span></span>
-          </label>
-          <label class="check">
-            <input id="toggle-weather" type="checkbox" checked />
-            <span>Weather on click</span>
-            <span class="check-note">Open-Meteo</span>
-          </label>
-        </fieldset>
+          <div class="filters">
+            <fieldset id="window-days" class="segmented">
+              <legend class="sr-only">Time window</legend>
+              <label><input type="radio" name="window-days" value="1" aria-label="Last 24 hours" /><span>24 h</span></label>
+              <label><input type="radio" name="window-days" value="7" aria-label="Last 7 days" checked /><span>7 days</span></label>
+              <label><input type="radio" name="window-days" value="30" aria-label="Last 30 days" /><span>30 days</span></label>
+            </fieldset>
+            <fieldset id="filter-mag" class="segmented">
+              <legend class="sr-only">Minimum magnitude</legend>
+              <label><input type="radio" name="filter-mag" value="0" aria-label="All magnitudes" checked /><span>All</span></label>
+              <label><input type="radio" name="filter-mag" value="4.5" aria-label="Magnitude 4.5 and above" /><span>4.5+</span></label>
+              <label><input type="radio" name="filter-mag" value="5.5" aria-label="Magnitude 5.5 and above" /><span>5.5+</span></label>
+              <label><input type="radio" name="filter-mag" value="6.5" aria-label="Magnitude 6.5 and above" /><span>6.5+</span></label>
+            </fieldset>
+          </div>
 
-        <div class="group">
-          <label class="select-label" for="filter-mag">Minimum magnitude</label>
-          <select id="filter-mag">
-            <option value="0">All magnitudes</option>
-            <option value="4.5">M 4.5 and above</option>
-            <option value="5.5">M 5.5 and above</option>
-            <option value="6.5">M 6.5 and above</option>
-          </select>
-        </div>
+          <div id="status" class="status" role="status" aria-live="polite"></div>
+          <ul id="quake-list" class="quake-list" aria-label="Earthquakes, newest first"></ul>
 
-        <div class="group">
-          <label class="select-label" for="window-days">Time window</label>
-          <select id="window-days">
-            <option value="1">Last 24 hours</option>
-            <option value="7" selected>Last 7 days</option>
-            <option value="30">Last 30 days</option>
-          </select>
-        </div>
+          <fieldset class="layers">
+            <legend>Map layers</legend>
+            <label class="check">
+              <input id="toggle-quakes" type="checkbox" checked />
+              <span>Earthquakes</span>
+            </label>
+            <label class="check">
+              <input id="toggle-weather" type="checkbox" checked />
+              <span>Weather when you click the map</span>
+            </label>
+          </fieldset>
+        </section>
 
-        <div class="group">
-          <h3 class="group-title">Magnitude</h3>
-          <ul class="legend" aria-label="Magnitude color legend">
-            <li><span class="swatch" style="--c: #38bdf8"></span>Under M 4.5</li>
-            <li><span class="swatch" style="--c: #fbbf24"></span>M 4.5 – 5.4</li>
-            <li><span class="swatch" style="--c: #fb923c"></span>M 5.5 – 6.4</li>
-            <li><span class="swatch" style="--c: #ef4444"></span>M 6.5 and above</li>
-            <li><span class="swatch swatch-unknown"></span>Unknown magnitude</li>
-          </ul>
-          <p class="legend-note">Circle size also scales with magnitude.</p>
-        </div>
-
-        <div class="group">
-          <button id="refresh" class="button button-primary" type="button">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M2.5 8a5.5 5.5 0 1 0 1.6 3.9" /><path d="M14 2.5v3.2h-3.2M2 13.5v-3.2h3.2" /></svg>
-            Refresh
+        <section id="view-detail" aria-labelledby="detail-title" hidden>
+          <button id="detail-back" class="back-button" type="button">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>
+            All earthquakes
           </button>
-        </div>
-
-        <div id="status" class="status" role="status" aria-live="polite"></div>
-
-        <div class="group recent">
-          <h3 class="group-title">Recent earthquakes</h3>
-          <ul id="quake-list" class="quake-list" aria-label="Recent earthquakes, newest first"></ul>
-        </div>
+          <h2 id="detail-title" class="detail-title" tabindex="-1"></h2>
+          <div id="detail-body"></div>
+        </section>
       </div>
-
-      <footer class="panel-foot">
-        <span>Data</span>
-        <a href="https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php" target="_blank" rel="noopener noreferrer">USGS</a>
-        <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>
-        <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a>
-        <a href="https://leafletjs.com/" target="_blank" rel="noopener noreferrer">Leaflet</a>
-      </footer>
     </aside>
 
-    <div id="sheet-backdrop" class="sheet-backdrop" hidden></div>
+    <section id="legend" class="legend" aria-label="Earthquake magnitude legend">
+      <h2>Magnitude</h2>
+      <ul>
+        <li><span class="swatch" style="--c: var(--mag-minor); --s: 9px"></span>Under 4.5</li>
+        <li><span class="swatch" style="--c: var(--mag-light); --s: 11px"></span>4.5 to 5.4</li>
+        <li><span class="swatch" style="--c: var(--mag-moderate); --s: 13px"></span>5.5 to 6.4</li>
+        <li><span class="swatch" style="--c: var(--mag-strong); --s: 15px"></span>6.5 and up</li>
+      </ul>
+      <p>Brighter is newer</p>
+    </section>
 
-    <p class="credits">
-      Data
-      <a href="https://earthquake.usgs.gov/" target="_blank" rel="noopener noreferrer">USGS</a>,
-      <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>,
-      <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a>
-    </p>
+    <button id="radar-toggle" class="radar-toggle" type="button" aria-pressed="false" aria-controls="radar-bar">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 9.5a2.8 2.8 0 0 1 .2-5.6 3.8 3.8 0 0 1 7.2 1.2 2.2 2.2 0 0 1-.4 4.4zM5.5 12l-.6 1.8M8.4 12l-.6 1.8M11.3 12l-.6 1.8" /></svg>
+      Rain radar
+    </button>
+
+    <section id="radar-bar" class="radar-bar" aria-label="Rain radar" hidden>
+      <div id="radar-player">
+        <div class="radar-controls">
+          <button id="radar-play" class="icon-button radar-play" type="button" aria-label="Play the last two hours">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path class="icon-play" d="M5 3.2v9.6L12.6 8z" /><path class="icon-pause" d="M5.5 3.5v9M10.5 3.5v9" /></svg>
+          </button>
+          <input id="radar-slider" class="radar-slider" type="range" min="0" max="12" step="1" value="12" aria-label="Radar time" />
+          <p id="radar-time" class="radar-time"></p>
+        </div>
+        <div class="radar-key">
+          <span>Light</span>
+          <span class="radar-key-bar" aria-hidden="true"></span>
+          <span>Heavy rain</span>
+          <span class="radar-key-gap"><span class="radar-key-none" aria-hidden="true"></span>No radar here</span>
+        </div>
+      </div>
+      <div id="radar-message" class="radar-message" role="status">
+        <p id="radar-message-text"></p>
+        <button id="radar-retry" class="button" type="button" hidden>Try again</button>
+      </div>
+    </section>
+
+    <p id="toast" class="toast" role="status"></p>
 
     <noscript>
       <p class="noscript">PH Live Map needs JavaScript to draw the map and load live data.</p>

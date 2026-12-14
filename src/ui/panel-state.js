@@ -73,21 +73,16 @@ export function emptyMessage({ status, filter, hasQuakes, windowDays = DEFAULT_W
 }
 
 /**
- * The status sentence: an honest count that respects the active filter and the
- * selected window, e.g. "2 earthquakes at or above M 6.5 in the last 7 days
- * (5 total). Updated 16:00."
+ * The line above the list: an honest count plus the strongest quake shown,
+ * e.g. "5 earthquakes, strongest M 4.9" or "1 of 5 earthquakes, M 6.6" when a
+ * filter hides some.
  */
-export function countSummary({ total, shown, filter, windowDays = DEFAULT_WINDOW_DAYS, fetchedAt }) {
-  const threshold = Number(filter) || 0;
-  const count = threshold ? shown : total;
-  const noun = `earthquake${count === 1 ? "" : "s"}`;
-  let text;
-  if (threshold) {
-    text = `${count} ${noun} at or above M ${threshold.toFixed(1)} in ${windowLabel(windowDays)} (${total} total).`;
-  } else {
-    text = `${count} ${noun} in ${windowLabel(windowDays)}.`;
-  }
-  return fetchedAt ? `${text} Updated ${formatManila(fetchedAt)}.` : text;
+export function summaryLine({ shown, total }) {
+  const count = shown.length === total ? String(total) : `${shown.length} of ${total}`;
+  const text = `${count} earthquake${total === 1 ? "" : "s"}`;
+  const mags = shown.map((q) => q.mag).filter((mag) => mag != null);
+  if (!mags.length) return text;
+  return `${text}, ${shown.length > 1 ? "strongest " : ""}M ${Math.max(...mags).toFixed(1)}`;
 }
 
 /**

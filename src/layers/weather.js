@@ -1,9 +1,9 @@
 import L from "leaflet";
 
 import { compass, describeWeatherCode, formatManila, shortWeekday } from "../ui/format.js";
+import { detailRows } from "../ui/detail-parts.js";
+import { errorContent, loadingContent } from "../ui/states.js";
 import { loadWeather } from "./weather-data.js";
-
-export { buildWeatherUrl, loadWeather, roundCoord, toWeather } from "./weather-data.js";
 
 const PIN_ICON = L.divIcon({
   className: "weather-pin",
@@ -49,7 +49,7 @@ function rainStrip(hourly) {
 
     const time = document.createElement("span");
     time.className = "wx-bar-hour";
-    time.textContent = label;
+    time.textContent = label.slice(0, 2);
     time.setAttribute("aria-hidden", "true");
 
     const spoken = document.createElement("span");
@@ -94,145 +94,100 @@ function forecastRow(day, today) {
   return row;
 }
 
-function weatherPopupContent(result, lat, lon) {
+function weatherContent(result, lat, lon) {
   const el = document.createElement("div");
-  el.className = "popup weather-popup";
 
-  const title = document.createElement("h3");
-  title.textContent = `${result.tempC.toFixed(1)} °C`;
-  const condition = document.createElement("p");
-  condition.className = "popup-condition";
+  const lead = document.createElement("p");
+  lead.className = "detail-lead";
+  const temp = document.createElement("strong");
+  temp.textContent = `${result.tempC.toFixed(1)} °C`;
+  const condition = document.createElement("span");
   condition.textContent = describeWeatherCode(result.code);
+  lead.append(temp, condition);
 
-  const details = document.createElement("dl");
-  const addRow = (label, value) => {
-    const dt = document.createElement("dt");
-    dt.textContent = label;
-    const dd = document.createElement("dd");
-    dd.textContent = value;
-    details.append(dt, dd);
-  };
-
-  addRow("Feels like", `${Number(result.feelsC).toFixed(1)} °C`);
-  addRow("Rain", `${Number(result.rainMm).toFixed(1)} mm`);
-  addRow("Wind", `${Math.round(result.windKmh)} km/h ${compass(result.windDirDeg)}`);
-  addRow("At", `${lat.toFixed(2)}, ${lon.toFixed(2)}`);
-  addRow("Manila time", formatManila(result.time));
-
-  const foot = document.createElement("p");
-  foot.className = "popup-foot";
-  foot.textContent = result.fromCache ? "Cached result · Open-Meteo" : "Open-Meteo";
-
-  el.append(title, condition, details);
+  const number = (value, format) => (typeof value === "number" ? format(value) : "Unknown");
+  el.append(
+    lead,
+    detailRows([
+      ["Feels like", number(result.feelsC, (v) => `${v.toFixed(1)} °C`)],
+      ["Rain", number(result.rainMm, (v) => `${v.toFixed(1)} mm`)],
+      ["Wind", number(result.windKmh, (v) => `${Math.round(v)} km/h ${compass(result.windDirDeg)}`)],
+      ["Coordinates", `${lat.toFixed(2)}, ${lon.toFixed(2)}`],
+    ]),
+  );
 
   if (result.hourly?.length) {
-    const hoursTitle = document.createElement("h4");
-    hoursTitle.className = "wx-title";
-    hoursTitle.textContent = "Next 12 hours";
-    el.append(hoursTitle, rainStrip(result.hourly));
+    const title = document.createElement("h3");
+    title.textContent = "Chance of rain, next 12 hours";
+    el.append(title, rainStrip(result.hourly));
   }
 
   if (result.daily?.length) {
-    const daysTitle = document.createElement("h4");
-    daysTitle.className = "wx-title";
-    daysTitle.textContent = "7-day forecast";
-
+    const title = document.createElement("h3");
+    title.textContent = "7-day forecast";
     const days = document.createElement("ul");
     days.className = "wx-days";
-    days.setAttribute("aria-label", "Seven-day forecast");
     const today = result.time ? String(result.time).slice(0, 10) : undefined;
     for (const day of result.daily) days.append(forecastRow(day, today));
-
-    el.append(daysTitle, days);
+    el.append(title, days);
   }
 
+  const foot = document.createElement("p");
+  foot.className = "detail-foot";
+  foot.textContent = `Open-Meteo, fetched at ${formatManila(result.fetchedAt)}`;
   el.append(foot);
   return el;
 }
 
-function popupShell(children) {
-  const wrap = document.createElement("div");
-  wrap.className = "popup";
-  wrap.append(...children);
-  return wrap;
-}
-
 /**
- * One reusable pin and popup. The map click handler decides when to call
- * `show`; this module owns the loading/error/success states.
+ * One reusable pin plus the weather detail. The caller decides when to call
+ * `show` and where the detail goes (`onOpen`); this module owns the loading,
+ * error, and success states inside it.
  */
-export function mountWeather(map, popupOptions = {}) {
-  const marker = L.marker([0, 0], { icon: PIN_ICON, keyboard: false, bubble: false });
-  const popup = L.popup({ closeButton: true, offset: [0, -2], maxWidth: 320, ...popupOptions });
+export function mountWeather(map, { onOpen } = {}) {
+  const marker = L.marker([0, 0], { icon: PIN_ICON, keyboard: false, interactive: false });
   let enabled = true;
   let requestId = 0;
 
-  function openAt(lat, lon) {
-    marker.setLatLng([lat, lon]);
-    if (!map.hasLayer(marker)) marker.addTo(map);
-    popup.setLatLng([lat, lon]).setContent(popupShell([]));
-    marker.bindPopup(popup);
-    marker.openPopup();
-  }
-
-  function setContent(el) {
-    popup.setContent(el);
-    popup.update();
-  }
-
-  async function show(lat, lon) {
+  async function load(body, lat, lon) {
     const id = ++requestId;
-    openAt(lat, lon);
-
-    const loading = popupShell([]);
-    const row = document.createElement("p");
-    row.className = "status-loading";
-    const spin = document.createElement("span");
-    spin.className = "spinner";
-    spin.setAttribute("aria-hidden", "true");
-    const label = document.createElement("span");
-    label.textContent = "Loading weather…";
-    row.append(spin, label);
-    loading.append(row);
-    setContent(loading);
-
+    body.replaceChildren(loadingContent("Loading weather…"));
     try {
       const result = await loadWeather(lat, lon);
-      if (id !== requestId) return;
-      setContent(weatherPopupContent(result, lat, lon));
+      if (id === requestId) body.replaceChildren(weatherContent(result, lat, lon));
     } catch {
-      if (id !== requestId) return;
-      const failed = popupShell([]);
-      const msg = document.createElement("p");
-      msg.className = "popup-error";
-      msg.textContent = "Couldn't load weather.";
-      const retry = document.createElement("button");
-      retry.type = "button";
-      retry.className = "button button-small popup-retry";
-      retry.textContent = "Try again";
-      retry.addEventListener("click", () => show(lat, lon));
-      failed.append(msg, retry);
-      setContent(failed);
+      if (id === requestId) body.replaceChildren(errorContent("Couldn't load weather. Check your connection.", () => load(body, lat, lon)));
     }
   }
 
   return {
-    setEnabled(nextEnabled) {
-      enabled = nextEnabled;
-      if (!enabled) {
-        map.removeLayer(marker);
-        map.closePopup(popup);
+    /** `intro` is an element to keep above the weather. */
+    show(lat, lon, { name = "Weather here", intro = null } = {}) {
+      marker.setLatLng([lat, lon]).addTo(map);
+      const body = document.createElement("div");
+      const slot = document.createElement("div");
+      if (intro) {
+        const title = document.createElement("h3");
+        title.textContent = "Weather now";
+        body.append(intro, title);
       }
+      body.append(slot);
+      onOpen?.({ title: name, body });
+      load(slot, lat, lon);
+    },
+
+    /** Drop the pin and ignore any response still on its way. */
+    clear() {
+      requestId += 1;
+      marker.remove();
+    },
+
+    setEnabled(next) {
+      enabled = next;
     },
 
     isEnabled() {
       return enabled;
-    },
-
-    show,
-
-    getPin() {
-      return marker;
     },
   };
 }

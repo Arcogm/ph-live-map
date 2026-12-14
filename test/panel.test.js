@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 
 import {
   WINDOWS,
-  countSummary,
   emptyMessage,
   filterQuakes,
   normalizeWindow,
@@ -61,23 +60,6 @@ test("window helpers clamp to the supported set", () => {
   assert.equal(windowLabel(1), "the last 24 hours");
   assert.equal(windowLabel(7), "the last 7 days");
   assert.equal(windowLabel(30), "the last 30 days");
-});
-
-test("the status count is honest about the active filter", () => {
-  const fetchedAt = Date.UTC(2026, 10, 27, 8, 0, 0);
-  // Five quakes total, one at or above 6.5: the sentence must not say "5".
-  assert.equal(
-    countSummary({ total: 5, shown: 1, filter: 6.5, windowDays: 7, fetchedAt }),
-    "1 earthquake at or above M 6.5 in the last 7 days (5 total). Updated 16:00.",
-  );
-  assert.equal(
-    countSummary({ total: 5, shown: 5, filter: 0, windowDays: 7, fetchedAt }),
-    "5 earthquakes in the last 7 days. Updated 16:00.",
-  );
-  assert.equal(
-    countSummary({ total: 1, shown: 1, filter: 0, windowDays: 1, fetchedAt: null }),
-    "1 earthquake in the last 24 hours.",
-  );
 });
 
 test("badges surface the PAGER alert and tsunami flag", () => {

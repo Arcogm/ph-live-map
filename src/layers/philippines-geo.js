@@ -7,7 +7,8 @@
 // outer ring plus every Philippine island ring as a hole fills the whole map
 // except the country — including any lake holes, which nest a level deeper.
 
-export const MASK_COLOR = "#0b0f14";
+/** Sea color. Mirrors `--sea` in styles.css (guarded by a test). */
+export const MASK_COLOR = "#0a1926";
 
 // The view is clamped to the country box in main.js, so a ring well outside
 // it covers every pixel the user can ever see, at a four-point path cost.
@@ -58,4 +59,19 @@ export function isMasked(rings, [lon, lat]) {
   }
 
   return inside;
+}
+
+/**
+ * True when a map tile contains Philippine land: a coastline point falls in
+ * it, or its center is inland. Label tiles that fail this are never loaded,
+ * so foreign place names cannot appear above the mask.
+ */
+export function tileHasLand(rings, { west, south, east, north }) {
+  // rings[0] is the covering ring, not a coastline.
+  for (const ring of rings.slice(1)) {
+    for (const [lon, lat] of ring) {
+      if (lon >= west && lon <= east && lat >= south && lat <= north) return true;
+    }
+  }
+  return !isMasked(rings, [(west + east) / 2, (south + north) / 2]);
 }

@@ -52,7 +52,7 @@ test("the mask hides the sea around the islands", () => {
   assert.ok(isMasked(RINGS, [119.0, 14.0]));
 });
 
-test("the mask paints in the app's background color", () => {
-  assert.equal(MASK_COLOR, "#0b0f14");
+test("the mask paints in the sea color", () => {
+  assert.equal(MASK_COLOR, "#0a1926");
   assert.equal(philippinesGeo.properties.name, "Philippines");
 });

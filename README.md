@@ -2,22 +2,26 @@
 
 A small, fast dashboard that shows live earthquakes and click-anywhere weather on a dark map of the Philippines. It is plain JavaScript and Vite on top of Leaflet, with no backend, no accounts, and no API keys. Every state the network can put it in — loading, stale, empty, offline — is shown honestly in the UI.
 
-![PH Live Map: earthquake circles and a weather popup over a dark map of the Philippines](docs/screenshot.png)
+![PH Live Map: an earthquake list beside a map of the Philippines with earthquake circles](docs/screenshot.png)
 
-![Demo: quake popup, weather popup, and the mobile controls sheet](docs/demo.gif)
+![Demo: the 30-day list, an earthquake's details, and the weather for Baguio](docs/demo.gif)
 
 **Live demo:** https://arcogm.github.io/ph-live-map/
 
 ## Features
 
 - **Earthquakes** — USGS events inside a bounding box around the Philippines (lat 4–22, lon 116–128), drawn as circles sized and colored by magnitude, over a selectable **24 h / 7 d / 30 d** window.
-- **Quake popups** — place, magnitude, depth, and local time in Asia/Manila, plus **PAGER alert** (green/yellow/orange/red) and **tsunami** badges when USGS reports them.
-- **Weather on click** — current temperature, feels-like, rain, wind speed and direction, and coordinates for any point you click (Open-Meteo), plus a **7-day forecast** (high/low, condition, rain chance) and a **12-hour rain strip** from the same request.
-- **Place search** — a country-locked combobox in the panel: type a city or town ("Manila", "Baguio"), pick from Open-Meteo geocoding results (restricted to `countryCode=PH`), and the map flies there and opens the weather popup. Full keyboard support (Arrow keys, Enter, Escape), with a five-minute result cache. This gives keyboard users the same weather-on-a-place path that was previously click-only.
-- **Philippines only, on the map itself** — the pan box is clamped to the country and the minimum zoom is pinned to the level where that box fills the viewport, and a **land mask** paints every pixel that is not Philippine territory in the page background. The basemap still supplies the country's terrain and labels, but Vietnam, Taiwan, Indonesia and the open sea are gone, so the view is the archipelago and nothing else at any zoom or screen size.
+- **Earthquakes first** — the panel leads with the count, the strongest quake, and a newest-first list. Picking a quake, in the list or on the map, opens its details in the panel (magnitude, depth, Manila time, coordinates, **PAGER alert** and **tsunami** badges, USGS link) and brings it into view. Circles fade with age, so the newest stand out.
+- **Did it affect people?** — each quake shows felt reports and its nearest cities. When USGS has made a shaking estimate, the app also shows how many people it reached, the hardest-hit towns, and the **ShakeMap colored onto Philippine land**. When USGS has nothing, it says so.
+- **Near me** — one press shows the three nearest recent earthquakes and the local weather, and adds your distance to every quake's details. The browser asks first. Your position is rounded to about 1 km, kept in memory only, and used for the Open-Meteo request and for loading that part of the map.
+- **Shareable links** — the address always matches the view: time window, magnitude filter, radar, and the open quake or place. Back and Forward step through what you opened, and old quakes still open after they leave the list. "Near you" is never written into a link.
+- **Rain radar** — the last two hours of rain in 10-minute steps, with play, pause, and a time slider. Areas no radar reaches (Palawan, for one) are shaded and labelled, so a gap never reads as clear skies.
+- **Weather on click** — current temperature, feels-like, rain, and wind for any point you click (Open-Meteo), plus a **12-hour rain strip** and a **7-day forecast**, in the same panel.
+- **Place search** — type a city or town ("Manila", "Baguio"), pick from Open-Meteo geocoding results (restricted to `countryCode=PH`), and the map flies there and opens its weather. Full keyboard support (Arrow keys, Enter, Escape), with a five-minute result cache.
+- **Philippines only, on the map itself** — the country is framed in the space the panel leaves free, that view is the widest allowed, and a **land mask** paints everything that is not Philippine territory as sea. City labels are the app's own at overview zoom and the basemap's once zoomed in, loaded only for tiles that contain Philippine land.
 - **Honest freshness** — data is cached for five minutes; the brand shows Live / Updating / Stale / Offline, and the app keeps the last good data when a refresh fails. Every request has a **10-second timeout**, so a hung socket lands in the normal error state instead of spinning forever.
-- **Layer toggles and a magnitude filter** — All / 4.5+ / 5.5+ / 6.5+, plus a legend and a recent-earthquakes list that reads in relative time ("3 h ago") with the full Manila date on hover. The status count respects the filter (e.g. "1 earthquake at or above M 6.5 in the last 7 days (5 total)"), and an empty filter offers a one-click **Show all magnitudes** reset.
-- **Responsive and keyboard friendly** — the control panel collapses to a sheet on phones, and every control (including the quake list that opens popups) is reachable by keyboard.
+- **One-tap filters** — 24 h / 7 days / 30 days and All / 4.5+ / 5.5+ / 6.5+. The count respects the filter ("1 of 5 earthquakes, M 6.6"), an empty filter offers **Show all magnitudes**, and a time window that fails to load never relabels the old data.
+- **Responsive and keyboard friendly** — on phones the panel is a bottom sheet that always shows the latest quake; drag or tap it open. Every control, including the quake list, is reachable by keyboard, and Escape steps back.
 - **Accessible by measurement** — text and secondary chrome pass WCAG AA contrast (guarded by a test), touch targets are at least 24 px, and Lighthouse scores 100 for accessibility and best practices.
 
 ## Run it locally
@@ -50,6 +54,7 @@ Pushing to `main` deploys `dist/` to GitHub Pages through `.github/workflows/dep
 | --- | --- | --- |
 | [USGS Earthquake Catalog](https://earthquake.usgs.gov/fdsnws/event/1/) | Earthquake layer | Public domain, no key |
 | [Open-Meteo](https://open-meteo.com/) | Weather on click | Free for non-commercial use, no key |
+| [RainViewer](https://www.rainviewer.com/) | Rain radar | Free for personal and educational use, credit with link required, no key |
 | [Natural Earth](https://www.naturalearthdata.com/) | Philippines outline for the land mask | Public domain |
 | [Esri Dark Gray Canvas](https://www.esri.com/) | Dark basemap and labels | Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors |
 | [Leaflet](https://leafletjs.com/) | Map library | BSD-2-Clause |
@@ -61,19 +66,28 @@ The design doc originally chose CARTO dark tiles. When building, CARTO began wat
 ## How it is put together
 
 - `index.html` — page shell, map container, control panel, credits.
-- `src/main.js` — map setup (Philippines-clamped bounds, zoom floor, mask, label pane), tile layers, click routing, load and refresh state, time-window selection, and the search → fly → weather wiring.
-- `src/layers/philippines-mask.js` — mounts the land mask: one Leaflet polygon whose outer ring covers the view and whose holes are the country's islands, rendered with `fill-rule: evenodd` between the label pane and the quake layer.
-- `src/layers/philippines-geo.js` — pure mask geometry: `buildMaskRings()` turns the country GeoJSON into that ring list and `isMasked()` answers "is this point painted" by evenodd parity, so the promise is testable without a browser.
+- `src/main.js` — map setup and framing, click routing, load and refresh state, and the search → fly → weather wiring.
+- `src/layers/philippines-mask.js` — mounts the land mask: one Leaflet polygon whose outer ring covers the view and whose holes are the country's islands, rendered with `fill-rule: evenodd` below the quakes and labels.
+- `src/layers/philippines-geo.js` — pure mask geometry: `buildMaskRings()` turns the country GeoJSON into that ring list, `isMasked()` answers "is this point painted", and `tileHasLand()` decides which label tiles load.
+- `src/layers/labels.js`, `src/data/cities.js` — city labels above the mask, and the list behind them.
 - `src/data/philippines.geo.json` — the country outline itself (Natural Earth 1:10m, public domain, simplified to 4,047 points), committed rather than fetched so the mask works offline and adds no runtime dependency.
-- `src/layers/earthquakes.js` — USGS fetch, quake model, and Leaflet layer with alert/tsunami badges.
-- `src/layers/quake-data.js` — USGS URL builder, window clamp, and `toQuake()` model.
-- `src/layers/weather.js` — Open-Meteo fetch, click pin, weather popup, 7-day forecast, and 12 h rain strip.
+- `src/layers/earthquakes.js` — the Leaflet circle layer: size, color, age fade, and selection.
+- `src/layers/quake-data.js` — USGS fetch, URL builder, time-window trim, and `toQuake()` model.
+- `src/layers/quake-impact.js`, `src/layers/shakemap.js` — per-event USGS products (ShakeMap, PAGER), fetched only when an estimate exists, and the overlay under the land mask.
+- `src/layers/radar.js`, `src/layers/radar-data.js`, `src/ui/radar-bar.js` — rain radar frames and playback, the pure frame logic, and the controls.
+- `src/layers/weather.js` — click pin and the weather detail: current conditions, 12 h rain strip, 7-day forecast.
 - `src/layers/weather-data.js` — request builder, `toWeather()` model (current + daily + hourly), and five-minute cache.
 - `src/ui/search.js` — the place-search combobox: debounced input, keyboard (Arrow/Enter/Escape), and result list.
 - `src/ui/search-data.js` — geocoding request builder (`countryCode=PH`), `toPlaces()` model, and five-minute cache.
-- `src/ui/panel.js` — toggles, magnitude filter, time-window selector, legend, quake list, status messages.
-- `src/ui/panel-state.js` — pure panel logic: filtering, honest counts, badges, row copy, empty messages.
+- `src/ui/panel.js` — the panel: filters, quake list, status messages, and switching between list and detail.
+- `src/ui/quake-detail.js`, `src/ui/quake-impact.js` — the detail view for one quake, and its shaking, felt-report, and nearest-city section.
+- `src/ui/intensity.js` — Mercalli levels with the USGS names and colors.
+- `src/ui/sheet.js` — the phone bottom sheet: drag, tap, and keyboard.
+- `src/ui/viewport.js` — pure math for keeping a point clear of the panel.
+- `src/ui/panel-state.js` — pure panel logic: filtering, summary line, badges, row copy, empty messages.
+- `src/ui/url-state.js`, `src/ui/share.js` — the view to address mapping (pure), and the share button.
 - `src/ui/freshness.js` — the five-minute staleness check and silent background refresh.
+- `src/utils/locate.js`, `src/utils/geo.js`, `src/ui/near-you.js` — the visitor's rounded position, distances, and the "Near you" section.
 - `src/utils/cache.js` — tiny in-memory TTL cache with an injectable clock.
 - `src/utils/http.js` — `fetchWithTimeout` (10 s `AbortController`) shared by both APIs.
 - `src/ui/format.js` — pure formatting helpers (Manila time, depth, compass, bins).
@@ -88,7 +102,7 @@ To regenerate the README screenshot: run `npm run preview`, open it in a headles
 
 ## Accessibility notes
 
-All chrome is ordinary buttons, checkboxes, selects, and a standard combobox, so focus and activation come from the browser. Status changes are announced through an `aria-live="polite"` region, and the spinner respects `prefers-reduced-motion`. Earthquake popups can be opened from the keyboard through the labelled quake list in the panel; each list row exposes magnitude, place, and relative time as its accessible name. The place search is a real `listbox` combobox: type to query the Philippines, move with Arrow keys, select with Enter, dismiss with Escape, and results are announced through a polite live region. Secondary text uses `--faint`, which clears 4.5:1 on both panel surfaces (enforced by `test/contrast.test.js`), and credits/footer links have 24 px touch targets. Weather is now reachable without a pointer through place search; clicking the map still works for everyone else.
+All chrome is ordinary buttons, checkboxes, radio buttons, and a standard combobox, so focus and activation come from the browser. Status changes are announced through an `aria-live="polite"` region, and the spinner respects `prefers-reduced-motion`. Earthquake details open from the keyboard through the labelled quake list, focus moves to the detail and returns to the same row on Back; each list row exposes magnitude, place, and relative time as its accessible name. The place search is a real `listbox` combobox: type to query the Philippines, move with Arrow keys, select with Enter, dismiss with Escape, and results are announced through a polite live region. Secondary text uses `--faint`, which clears 4.5:1 on both panel surfaces and the sea (enforced by `test/contrast.test.js`), and credits/footer links have 24 px touch targets. Weather is now reachable without a pointer through place search; clicking the map still works for everyone else.
 
 ## What I learned
 
@@ -101,4 +115,6 @@ All chrome is ordinary buttons, checkboxes, selects, and a standard combobox, so
 - "Only the Philippines" is a behavior, not a center point. Clamping the pan box was the obvious half; the other half was pinning the minimum zoom to the level where the box fits, because a wide desktop viewport at a fixed zoom still shows Vietnam and Indonesia. It took a **mask** to finish the job — clamping tells the map where it may look, but the basemap still draws whatever is in frame, so the country is now cut out of a background-colored polygon and everything else is painted over.
 - Simplifying geography is a decision about zoom, not taste. A tolerance that looks fine on a 1,300 px desktop is 24 px of drift at the map's maximum zoom, so the outline is generated at the precision the app actually renders rather than by eye — and the generator is checked in so the number is reproducible.
 - A rendering test is only as good as its ground truth. The first screenshots "proved" the mask worked while quietly measuring the wrong thing; the check that counted was an A/B diff — screenshot with the mask, screenshot without it, and ask whether every pixel the mask paints is water according to the same GeoJSON the mask is built from.
+- Check how often data exists before designing around it. Only 2 of 37 quakes in a month had a shaking estimate, so the detail view had to be useful without one, and most quakes open with no extra request.
+- A rate limit is a design input. Ordinary map tiles would have cost about 300 requests to play two hours of radar, against a limit of 100 a minute. One fixed grid of large tiles does it in 57, at any zoom.
 - A combobox that fires on every keystroke is a rate-limit bug waiting to happen, so search debounces, caches result URLs for five minutes, and ignores stale responses with a request id — the same pattern the quake refresh already used.

@@ -21,10 +21,15 @@ function contrast(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-test("--faint clears 4.5:1 on both panel surfaces", () => {
+test("--faint clears 4.5:1 on both panel surfaces and the sea", () => {
   const faint = token("faint");
-  for (const surface of ["surface", "surface-2"]) {
+  for (const surface of ["surface", "surface-2", "sea"]) {
     const ratio = contrast(faint, token(surface));
     assert.ok(ratio >= 4.5, `--faint on --${surface} is ${ratio.toFixed(2)}:1`);
   }
+});
+
+test("--sea matches the mask color the map paints", async () => {
+  const { MASK_COLOR } = await import("../src/layers/philippines-geo.js");
+  assert.equal(token("sea"), MASK_COLOR);
 });

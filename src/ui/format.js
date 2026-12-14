@@ -134,3 +134,35 @@ export function relativeTime(timestamp, now = Date.now()) {
   if (hours < 24) return `${hours} h ago`;
   return `${Math.floor(hours / 24)} d ago`;
 }
+
+export const MAG_COLORS = {
+  minor: "#38bdf8",
+  light: "#fbbf24",
+  moderate: "#fb923c",
+  strong: "#ef4444",
+  unknown: "#94a3b8",
+};
+
+/** Map and list color for a magnitude. */
+export const magnitudeColor = (mag) => MAG_COLORS[magnitudeBin(mag)];
+
+/**
+ * USGS place text split so the town can lead: "21 km ENE of Bagacay,
+ * Philippines" -> { name: "Bagacay", offset: "21 km ENE" }. The country is
+ * dropped only when it is the Philippines; other wording is left alone.
+ */
+export function placeParts(place) {
+  const text = String(place).replace(/,\s*Philippines$/, "");
+  const match = /^(\d+(?:\.\d+)?\s*km\s+[NSEW]{1,3})\s+of\s+(.+)$/.exec(text);
+  return match ? { name: match[2], offset: match[1] } : { name: text, offset: null };
+}
+
+const NEWEST_OPACITY = 0.95;
+const OLDEST_OPACITY = 0.4;
+
+/** Circle opacity: newest quakes are brightest, the window's oldest faintest. */
+export function quakeOpacity(time, windowDays, now = Date.now()) {
+  if (time == null) return OLDEST_OPACITY;
+  const age = Math.min(1, Math.max(0, (now - time) / (windowDays * 86_400_000)));
+  return Number((NEWEST_OPACITY - (NEWEST_OPACITY - OLDEST_OPACITY) * age).toFixed(3));
+}

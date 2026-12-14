@@ -57,7 +57,15 @@ test("toQuake maps the USGS feature fields the popup needs", () => {
     url: "https://earthquake.usgs.gov/earthquakes/eventpage/us6000udqa",
     alert: null,
     tsunami: false,
+    felt: null,
+    cdi: null,
+    mmi: null,
   });
+});
+
+test("toQuake keeps felt reports and shaking intensity", () => {
+  const quake = toQuake(feature({ properties: { felt: 15, cdi: 4.6, mmi: 4.875 } }));
+  assert.deepEqual([quake.felt, quake.cdi, quake.mmi], [15, 4.6, 4.875]);
 });
 
 test("toQuake keeps the PAGER alert and tsunami flag", () => {

@@ -1,246 +1,441 @@
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
-import { loadEarthquakes, mountEarthquakes } from "./layers/earthquakes.js";
-import { mountLandMask } from "./layers/philippines-mask.js";
-import { mountWeather } from "./layers/weather.js";
+import { CITIES } from "./data/cities.js";
 import philippinesGeo from "./data/philippines.geo.json";
-import { DEFAULT_WINDOW_DAYS, normalizeWindow } from "./ui/panel-state.js";
+import { mountEarthquakes } from "./layers/earthquakes.js";
+import { mountLabels } from "./layers/labels.js";
+import { mountLandMask } from "./layers/philippines-mask.js";
+import { loadEarthquakes, loadQuake } from "./layers/quake-data.js";
+import { mountRadar } from "./layers/radar.js";
+import { mountShakeMap } from "./layers/shakemap.js";
+import { mountWeather } from "./layers/weather.js";
 import { mountFreshness } from "./ui/freshness.js";
-import { mountPanel } from "./ui/panel.js";
+import { SHEET_QUERY, mountPanel } from "./ui/panel.js";
+import { nearYouSection } from "./ui/near-you.js";
+import { quakeDetail } from "./ui/quake-detail.js";
+import { mountRadarBar } from "./ui/radar-bar.js";
 import { mountSearch } from "./ui/search.js";
+import { mountToast, shareLink } from "./ui/share.js";
+import { buildSearch, parseView } from "./ui/url-state.js";
+import { centerFor, isClear } from "./ui/viewport.js";
+import { weatherTitle } from "./utils/geo.js";
+import { locate } from "./utils/locate.js";
 
-const PH_CENTER = [12.6, 122.2];
+// The map is about the Philippines only: the USGS box around the country is
+// the widest view, and panning stops at its edges.
+const PH_BOUNDS = L.latLngBounds([4, 116], [22, 128]);
+const QUAKE_ZOOM = 7;
+const QUAKE_ZOOM_PHONE = 6;
+const PLACE_ZOOM = 9;
 
-// The map is about the Philippines only. Panning and zooming stop at the
-// edges of the USGS box around the country, and the minimum zoom is pinned to
-// the level where that box fits the viewport, so the view can never zoom out
-// far enough to become a map of Asia.
-const PH_BOUNDS = L.latLngBounds(
-  [4, 116],
-  [22, 128],
-);
+const ATTRIBUTION = [
+  'Earthquakes <a href="https://earthquake.usgs.gov/">USGS</a>',
+  'weather <a href="https://open-meteo.com/">Open-Meteo</a>',
+  'map &copy; <a href="https://www.esri.com/">Esri</a>, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+].join(", ");
 
-const ESRI_ATTRIBUTION =
-  'Tiles &copy; <a href="https://www.esri.com/">Esri</a> — Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+/* ---------- map ---------- */
 
-const width = document.documentElement.clientWidth;
-const isPhone = width < 760;
-
-// Start on the country: `getBoundsZoom` picks the tightest integer zoom that
-// still contains the box, and that same zoom becomes the floor. Panning is
-// clamped to the bounds, so the user can zoom in but never back out past the
-// Philippines into the rest of Asia.
+// Quarter zoom steps let the country fill whatever space the panel leaves.
 const map = L.map("map", {
-  center: PH_CENTER,
-  zoom: 6,
-  minZoom: 3,
   maxZoom: 13,
-  maxBounds: PH_BOUNDS,
+  zoomSnap: 0.25,
   maxBoundsViscosity: 1,
   zoomControl: false,
-  worldCopyJump: false,
-  attributionControl: true,
 });
-
-const countryZoom = map.getBoundsZoom(PH_BOUNDS);
-map.setMinZoom(countryZoom);
-map.setView(PH_BOUNDS.getCenter(), countryZoom);
-map.setMaxBounds(PH_BOUNDS);
-
-// A rotation or window resize changes how much of the box fits, so recompute
-// the floor instead of keeping the floor from the old viewport.
-map.on("resize", () => {
-  const next = map.getBoundsZoom(PH_BOUNDS);
-  map.setMinZoom(next);
-  if (map.getZoom() < next) map.setZoom(next);
-});
-
-// Keep popups clear of the brand block on phones, where it spans the top.
-const POPUP_PADDING = isPhone
-  ? { autoPanPaddingTopLeft: [12, 92], autoPanPaddingBottomRight: [12, 40] }
-  : { autoPanPaddingTopLeft: [332, 16], autoPanPaddingBottomRight: [16, 16] };
 
 // CARTO began watermarking keyless basemap tiles with "API KEY REQUIRED"
-// (verified 2026-11-27), so the dark basemap is Esri's keyless Dark Gray
-// Canvas plus its label reference layer.
+// (verified 2026-11-27), so the dark basemap is Esri's keyless Dark Gray Canvas.
 L.tileLayer(
   "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
-  {
-    attribution: ESRI_ATTRIBUTION,
-    maxZoom: 16,
-    maxNativeZoom: 16,
-  },
+  // Level 5 tiles have PHILIPPINES printed across the Visayas; scale level 6 down.
+  { attribution: ATTRIBUTION, maxZoom: 16, minNativeZoom: 6 },
 ).addTo(map);
 
-// Labels get their own pane under the mask so that only labels on Philippine
-// ground (inside the mask holes) survive; foreign labels are painted over.
-map.createPane("labels").style.zIndex = "340";
+/* ---------- framing ---------- */
 
-L.tileLayer(
-  "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
-  {
-    maxZoom: 16,
-    maxNativeZoom: 16,
-    pane: "labels",
-  },
-).addTo(map);
+const sheetMedia = window.matchMedia(SHEET_QUERY);
+const panelEl = document.getElementById("panel");
+const panelHead = document.getElementById("panel-head");
+const radarBar = document.getElementById("radar-bar");
+const CREDITS_HEIGHT = 56; // two attribution lines above the collapsed sheet
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-L.control.zoom({ position: "topright" }).addTo(map);
-L.control.scale({ position: "bottomleft", imperial: false }).addTo(map);
+/** Pixels the panel covers; on phones that depends on the sheet being open. */
+function insets({ sheetOpen = false } = {}) {
+  if (sheetMedia.matches) {
+    const closed = panelHead.offsetHeight + CREDITS_HEIGHT + radarBar.offsetHeight;
+    return { left: 0, bottom: sheetOpen ? panelEl.offsetHeight : closed };
+  }
+  return { left: panelEl.offsetLeft + panelEl.offsetWidth, bottom: 0 };
+}
 
-// Hide the rest of the world: the basemap stays for the country's texture,
-// and a mask in its own pane (above tiles and labels, below quakes) paints
-// over everything that is not the Philippines.
+let atHome = false;
+
+/** Fit the country beside (or above) the panel and make that the widest view. */
+function frameCountry({ move = true } = {}) {
+  const covered = insets();
+  map.setMaxBounds(null);
+  map.setMinZoom(0); // getBoundsZoom never goes below the current minimum
+  const zoom = map.getBoundsZoom(PH_BOUNDS, false, L.point(covered.left, covered.bottom));
+  const middle = map
+    .project(PH_BOUNDS.getSouthWest(), zoom)
+    .add(map.project(PH_BOUNDS.getNorthEast(), zoom))
+    .divideBy(2);
+  const center = L.point(centerFor(middle, covered));
+
+  if (move) map.setView(map.unproject(center, zoom), zoom, { animate: false });
+  map.setMinZoom(zoom);
+
+  // Panning stops where the home view ends, plus room at the bottom on phones
+  // so a southern point can still be lifted clear of the open sheet.
+  const half = map.getSize().divideBy(2);
+  const spare = insets({ sheetOpen: true }).bottom - covered.bottom;
+  map.setMaxBounds(
+    L.latLngBounds(
+      map.unproject(center.subtract(half), zoom),
+      map.unproject(center.add(half).add([0, spare]), zoom),
+    ),
+  );
+  if (move) atHome = true;
+}
+
+/** Bring a point into the free area, zooming in to `minZoom` if asked. */
+function reveal(lat, lon, { minZoom = 0 } = {}) {
+  const covered = insets({ sheetOpen: true });
+  const zoom = Math.max(map.getZoom(), minZoom);
+  const point = map.latLngToContainerPoint([lat, lon]);
+  if (zoom === map.getZoom() && isClear(point, map.getSize(), covered)) return;
+  const center = map.unproject(L.point(centerFor(map.project([lat, lon], zoom), covered)), zoom);
+  if (reducedMotion.matches) map.setView(center, zoom, { animate: false });
+  // Leaflet's flyTo leaves labels and tiles behind when the zoom is unchanged
+  // and frames drop, because it only repositions them on a zoom event.
+  else if (zoom === map.getZoom()) map.panTo(center, { duration: 0.5 });
+  else map.flyTo(center, zoom, { duration: 0.6 });
+}
+
+frameCountry();
+map.on("movestart", () => (atHome = false));
+map.on("resize", () => frameCountry({ move: atHome }));
+
 mountLandMask(map, philippinesGeo);
+mountLabels(map, philippinesGeo);
+const shakeMap = mountShakeMap(map);
 
-/* ---------- layers ---------- */
+/* ---------- map controls ---------- */
 
-const earthquakes = mountEarthquakes(map, POPUP_PADDING);
-const weather = mountWeather(map, POPUP_PADDING);
+map.attributionControl.setPrefix('<a href="https://leafletjs.com/">Leaflet</a>');
+L.control.zoom({ position: "topright" }).addTo(map);
 
-// Weather only on a deliberate map click: never on hover, never when the
-// click belonged to a quake circle (circle markers stop bubbling, and this
-// second check catches anything that slips through).
-map.on("click", (event) => {
-  if (!weather.isEnabled()) return;
-  if (event.sourceTarget !== map) return;
-  weather.show(event.latlng.lat, event.latlng.lng);
+const HomeControl = L.Control.extend({
+  onAdd() {
+    const bar = L.DomUtil.create("div", "leaflet-bar home-control");
+    const button = L.DomUtil.create("a", "", bar);
+    button.href = "#";
+    button.role = "button";
+    button.title = "Show the whole country";
+    button.setAttribute("aria-label", button.title);
+    button.innerHTML =
+      '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" /></svg>';
+    L.DomEvent.disableClickPropagation(bar);
+    L.DomEvent.on(button, "click", (event) => {
+      L.DomEvent.preventDefault(event);
+      frameCountry();
+    });
+    return bar;
+  },
 });
+new HomeControl({ position: "topright" }).addTo(map);
+
+// The map controls move existing elements into Leaflet's corners.
+const elementControl = (id, position) => {
+  const element = document.getElementById(id);
+  L.DomEvent.disableClickPropagation(element);
+  return new (L.Control.extend({ onAdd: () => element }))({ position }).addTo(map);
+};
+elementControl("radar-toggle", "topright");
+
+const scale = L.control.scale({ position: "bottomright", imperial: false }).addTo(map);
+const legend = elementControl("legend", "bottomright");
+
+// Phones move them over the empty western sea, clear of Mindanao's quakes.
+function placeControls() {
+  const isSheet = sheetMedia.matches;
+  for (const control of [map.attributionControl, scale]) {
+    control.setPosition(isSheet ? "bottomleft" : "bottomright");
+  }
+  legend.setPosition(isSheet ? "topleft" : "bottomright");
+}
+placeControls();
+sheetMedia.addEventListener("change", placeControls);
+
+/* ---------- rain radar ---------- */
+
+const radarToggle = document.getElementById("radar-toggle");
+const renderRadarBar = mountRadarBar({
+  onTogglePlay: () => radar.togglePlay(),
+  onSeek: (index) => radar.seek(index),
+  onRetry: () => radar.retry(),
+});
+const radar = mountRadar(map, {
+  onChange: (snapshot) => {
+    const height = radarBar.offsetHeight;
+    renderRadarBar(snapshot);
+    if (radarToggle.ariaPressed !== String(snapshot.on)) {
+      radarToggle.ariaPressed = String(snapshot.on);
+      syncAddress();
+    }
+    document.documentElement.style.setProperty("--radar-bar", `${radarBar.offsetHeight}px`);
+    // On phones the bar takes space from the map, so refit the country to it.
+    if (sheetMedia.matches && radarBar.offsetHeight !== height) frameCountry({ move: atHome });
+  },
+});
+radarToggle.addEventListener("click", () => radar.setOn(!radar.isOn()));
 
 /* ---------- state ---------- */
 
+const linked = parseView(location.search);
 const state = {
   status: "idle",
   quakes: [],
   fetchedAt: null,
-  lastError: null,
-  inFlight: false,
-  windowDays: DEFAULT_WINDOW_DAYS,
+  windowDays: linked.days,
 };
+let requestId = 0;
+let minMag = 0;
+let visitor = null; // { lat, lon } once shared; never stored, never in a link
 
-/* ---------- panel ---------- */
+/* ---------- address and history ---------- */
+
+const LIST = { quake: null, at: null, near: false };
+const APP_TITLE = document.title;
+let view = LIST;
+let restoring = false; // true while applying an address, so it is not rewritten
+let navigation = 0; // counts view changes, to drop answers that arrive too late
+
+/** Put the current view in the address, as a new history entry or in place. */
+function syncAddress({ push = false } = {}) {
+  if (restoring) return;
+  const search = buildSearch(
+    { days: state.windowDays, mag: minMag, radar: radar.isOn(), quake: view.quake, at: view.at },
+    location.search,
+  );
+  const same = search === location.search && view.near === Boolean(history.state?.near);
+  if (push && same) return;
+  history[push ? "pushState" : "replaceState"]({ near: view.near }, "", location.pathname + search + location.hash);
+}
+
+/** Record what is open. "Near you" is only a flag: its position stays out. */
+function setView(next, title, { push = true } = {}) {
+  navigation += 1;
+  view = { ...LIST, ...next };
+  document.title = title ? `${title} · PH Live Map` : APP_TITLE;
+  syncAddress({ push });
+}
+
+/* ---------- panel and layers ---------- */
 
 const panel = mountPanel({
   onRefresh: () => refresh({ force: true }),
   onToggleQuakes: (visible) => earthquakes.setVisible(visible),
   onToggleWeather: (enabled) => weather.setEnabled(enabled),
-  onFilter: (minMag) => earthquakes.setFilter(minMag),
-  onWindow: (days) => {
-    state.windowDays = normalizeWindow(days);
-    refresh({ force: true });
+  onFilter: (min) => {
+    minMag = min;
+    earthquakes.setFilter(min);
+    syncAddress();
   },
-  onSelectQuake: (id, { closeSheet } = {}) => {
-    if (closeSheet) panel.close({ restoreFocus: false });
-    earthquakes.focusQuake(id);
+  onWindow: (windowDays) => refresh({ windowDays }),
+  onSelectQuake: openQuake,
+  onCloseDetail: () => {
+    weather.clear();
+    shakeMap.clear();
+    earthquakes.select(null);
+    setView(LIST);
   },
 });
 
-// Picking a place from search flies there and opens the weather popup, the
-// same result as clicking the map but reachable from the keyboard. The phone
-// sheet is dismissed first so the popup is not hidden behind it, and the
-// popup waits for the flight to settle so Leaflet auto-pans against the final
-// position instead of a mid-animation one.
-const PLACE_ZOOM = 9;
+const earthquakes = mountEarthquakes(map, { onSelect: openQuake });
+const weather = mountWeather(map, {
+  onOpen: (detail) => {
+    shakeMap.clear();
+    earthquakes.select(null);
+    panel.openDetail(detail);
+  },
+});
 
-mountSearch({
-  onSelect: (place) => {
-    panel.close({ restoreFocus: false });
-    const target = L.latLng(place.lat, place.lon);
-    const reveal = () => weather.show(place.lat, place.lon);
+function showQuake(quake, options) {
+  weather.clear();
+  shakeMap.clear();
+  earthquakes.select(quake);
+  const detail = quakeDetail(quake, { onOverlay: showShaking, visitor });
+  panel.openDetail({ ...detail, returnTo: quake.id });
+  setView({ quake: quake.id }, detail.title, options);
+  reveal(quake.lat, quake.lon, { minZoom: sheetMedia.matches ? QUAKE_ZOOM_PHONE : QUAKE_ZOOM });
+}
 
-    if (map.getCenter().equals(target) && map.getZoom() === PLACE_ZOOM) {
-      reveal();
+const findQuake = (id) => state.quakes.find((quake) => quake.id === id);
+
+function openQuake(id) {
+  const quake = findQuake(id);
+  if (quake) showQuake(quake);
+}
+
+/**
+ * Open a quake named by the address. It may have left the time window, so it
+ * is looked up by id once `loading`, the list on its way, has settled.
+ */
+async function openLinkedQuake(id, loading) {
+  const turn = ++navigation;
+  view = { ...LIST, quake: id }; // keep it in the address meanwhile
+  try {
+    if (!findQuake(id)) {
+      search.announce("Opening the linked earthquake…", { visible: true });
+      await loading;
+    }
+    const quake = findQuake(id) ?? (turn === navigation ? await loadQuake(id) : null);
+    if (turn !== navigation) return;
+    search.announce("");
+    if (quake) {
+      showQuake(quake, { push: false });
       return;
     }
+    search.announce("The linked earthquake isn't in the USGS catalog for this area.", { visible: true });
+  } catch {
+    if (turn !== navigation) return;
+    search.announce("Couldn't open the linked earthquake. Check your connection and reload.", { visible: true });
+    return; // keep the id in the address so a reload can try again
+  }
+  setView(LIST, null, { push: false });
+}
 
-    let opened = false;
-    const openOnce = () => {
-      if (opened) return;
-      opened = true;
-      reveal();
-    };
+// Shaking and rain both run from yellow to red, so never show them together.
+function showShaking(overlay) {
+  radar.setOn(false);
+  shakeMap.show(overlay);
+}
 
-    map.once("moveend", openOnce);
-    map.flyTo(target, PLACE_ZOOM, { duration: 0.8 });
-    // A fly that resolves without a move (already framed) still needs the popup.
-    setTimeout(openOnce, 1000);
-  },
+/** Weather at a point. `name` is for places the visitor picked by name. */
+function openPlace({ lat, lon }, { name = weatherTitle({ lat, lon }, CITIES), minZoom, push } = {}) {
+  weather.show(lat, lon, { name });
+  setView({ at: { lat, lon } }, name, { push });
+  reveal(lat, lon, { minZoom });
+}
+
+// Weather only on a deliberate map click, never on hover. Quake circles stop
+// their own clicks from reaching the map.
+map.on("click", ({ latlng }) => {
+  if (weather.isEnabled()) openPlace({ lat: latlng.lat, lon: latlng.lng });
+});
+
+/* ---------- near me ---------- */
+
+const locateButton = document.getElementById("locate");
+
+function showNearYou(options) {
+  const { quakes, windowDays, fetchedAt } = state;
+  weather.show(visitor.lat, visitor.lon, {
+    name: "Near you",
+    intro: nearYouSection(visitor, { quakes, windowDays, loaded: fetchedAt != null }, openQuake),
+  });
+  setView({ near: true }, "Near you", options);
+  reveal(visitor.lat, visitor.lon, { minZoom: PLACE_ZOOM });
+}
+
+locateButton.addEventListener("click", async () => {
+  if (locateButton.ariaBusy === "true") return;
+  locateButton.ariaBusy = "true";
+  search.announce("Finding your location…");
+  const turn = navigation;
+  try {
+    visitor = await locate();
+    search.announce("");
+    // They opened something else while waiting: leave them there.
+    if (turn === navigation) showNearYou();
+  } catch (error) {
+    search.announce(error.message, { visible: true });
+  } finally {
+    locateButton.ariaBusy = "false";
+  }
+});
+
+// The keyboard path to the same weather detail.
+const search = mountSearch({
+  onSelect: (place) => openPlace(place, { name: place.name, minZoom: PLACE_ZOOM }),
+});
+
+/* ---------- sharing ---------- */
+
+const toast = mountToast(document.getElementById("toast"));
+
+document.getElementById("share").addEventListener("click", async () => {
+  const result = await shareLink({ title: document.title, url: location.href });
+  const without = view.near ? " Your location is not in it." : "";
+  if (result === "copied") toast(`Link copied.${without}`);
+  else if (result === "shared" && without) toast(`Link shared.${without}`);
+  else if (result === "failed") toast("Couldn't copy the link. Copy it from the address bar.");
 });
 
 /* ---------- loading ---------- */
 
-function pushStatus() {
-  panel.setStatus({ status: state.status, fetchedAt: state.fetchedAt, lastError: state.lastError });
-}
-
-function showMapMessage(message, onRetry) {
-  let card = document.getElementById("map-error");
-  if (!card) {
-    card = document.createElement("div");
-    card.id = "map-error";
-    card.className = "map-message";
-    card.setAttribute("role", "alert");
-    document.body.append(card);
-  }
-  card.replaceChildren();
-
-  const text = document.createElement("p");
-  text.textContent = message;
-  const retry = document.createElement("button");
-  retry.type = "button";
-  retry.className = "button button-small";
-  retry.textContent = "Try again";
-  retry.addEventListener("click", () => {
-    card.remove();
-    onRetry?.();
-  });
-
-  card.append(text, retry);
-}
-
-const clearMapMessage = () => document.getElementById("map-error")?.remove();
-
-async function refresh({ force = false } = {}) {
-  if (state.inFlight) return;
-  state.inFlight = true;
+/**
+ * Load earthquakes. A newer call replaces one still in flight, so changing the
+ * window mid-request is never lost. On failure the last good data stays, along
+ * with the window it belongs to.
+ */
+async function refresh({ force = false, windowDays = state.windowDays } = {}) {
+  const id = ++requestId;
+  panel.update({ ...state, status: "loading", windowDays });
   state.status = "loading";
-  pushStatus();
 
   try {
-    const { quakes, fetchedAt } = await loadEarthquakes({ force, windowDays: state.windowDays });
-    state.quakes = quakes;
-    state.fetchedAt = fetchedAt;
-    state.lastError = null;
-    state.status = quakes.length ? "ready" : "empty";
-
-    earthquakes.setQuakes(quakes);
-    panel.setQuakes(quakes);
-    panel.setWindow(state.windowDays);
-    clearMapMessage();
-  } catch (error) {
-    state.lastError = error;
+    const { quakes, fetchedAt } = await loadEarthquakes({ force, windowDays });
+    if (id !== requestId) return;
+    const first = state.fetchedAt == null;
+    Object.assign(state, { quakes, fetchedAt, windowDays, status: quakes.length ? "ready" : "empty" });
+    earthquakes.setQuakes(quakes, windowDays);
+    panel.update(state);
+    syncAddress();
+    // The sheet header grows once it has a latest quake to show.
+    if (first && atHome) frameCountry();
+  } catch {
+    if (id !== requestId) return;
+    if (state.fetchedAt == null) state.windowDays = windowDays;
     state.status = "error";
-    if (!state.fetchedAt) {
-      showMapMessage("Could not load earthquakes. Check your connection and try again.", () =>
-        refresh({ force: true }),
-      );
-    }
-  } finally {
-    state.inFlight = false;
-    pushStatus();
+    panel.update(state);
+    syncAddress();
   }
 }
 
-refresh();
+/**
+ * Make the app match an address: on load, and on Back and Forward. Returns
+ * nothing to wait for; anything slow finishes on its own.
+ */
+function restore(target, { near = false, loading = null } = {}) {
+  navigation += 1;
+  restoring = true;
+  view = LIST;
+  document.title = APP_TITLE;
+  panel.setFilter(target.mag);
+  radar.setOn(target.radar);
+  const list = target.days === state.windowDays ? loading : refresh({ windowDays: target.days });
+  if (target.at) openPlace(target.at, { minZoom: PLACE_ZOOM });
+  else if (near && visitor) showNearYou();
+  else if (!target.quake) panel.closeDetail();
+  restoring = false;
+  if (target.quake) openLinkedQuake(target.quake, list);
+}
+
+restore(linked, { loading: refresh() });
+syncAddress(); // drops anything in the address that could not be used
+window.addEventListener("popstate", (event) => restore(parseView(location.search), { near: event.state?.near }));
 
 /* ---------- freshness ---------- */
 
 // While the tab is visible, pick up new quakes once data passes five
 // minutes. A hidden tab costs nothing; coming back checks immediately.
-const freshness = mountFreshness({
+mountFreshness({
   getFetchedAt: () => state.fetchedAt,
-  canRefresh: () => !state.inFlight,
+  canRefresh: () => state.status !== "loading",
   refresh: () => refresh(),
-});
-freshness.start();
+}).start();
