@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { buildSearch, parseView } from "../src/ui/url-state.js";
 import { inCoverage, weatherTitle } from "../src/utils/geo.js";
 
-const defaults = { days: 7, mag: 0, radar: false, quake: null, at: null };
+const defaults = { days: 7, mag: 0, radar: false, quake: null, volcano: null, at: null };
 
 test("a plain address means the default view, and the reverse", () => {
   assert.deepEqual(parseView(""), defaults);
@@ -12,7 +12,7 @@ test("a plain address means the default view, and the reverse", () => {
 });
 
 test("a view survives the round trip", () => {
-  const quake = { days: 30, mag: 4.5, radar: true, quake: "us7000tyek", at: null };
+  const quake = { days: 30, mag: 4.5, radar: true, quake: "us7000tyek", volcano: null, at: null };
   assert.equal(buildSearch(quake), "?days=30&mag=4.5&radar=1&quake=us7000tyek");
   assert.deepEqual(parseView(buildSearch(quake)), quake);
 

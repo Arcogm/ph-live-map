@@ -15,6 +15,7 @@ A small, fast dashboard that shows live earthquakes and click-anywhere weather o
 - **Did it affect people?** — each quake shows felt reports and its nearest cities. When USGS has made a shaking estimate, the app also shows how many people it reached, the hardest-hit towns, and the **ShakeMap colored onto Philippine land**. When USGS has nothing, it says so.
 - **Near me** — one press shows the three nearest recent earthquakes and the local weather, and adds your distance to every quake's details. The browser asks first. Your position is rounded to about 1 km, kept in memory only, and used for the Open-Meteo request and for loading that part of the map.
 - **Shareable links** — the address always matches the view: time window, magnitude filter, radar, and the open quake or place. Back and Forward step through what you opened, and old quakes still open after they leave the list. "Near you" is never written into a link.
+- **Active volcanoes** — triangles for the Philippine volcanoes NASA lists as active, with a direct link to PHIVOLCS for the alert level. The app never states a level itself, because no source it can read keeps one current.
 - **Rain radar** — the last two hours of rain in 10-minute steps, with play, pause, and a time slider. Areas no radar reaches (Palawan, for one) are shaded and labelled, so a gap never reads as clear skies.
 - **Weather on click** — current temperature, feels-like, rain, and wind for any point you click (Open-Meteo), plus a **12-hour rain strip** and a **7-day forecast**, in the same panel.
 - **Place search** — type a city or town ("Manila", "Baguio"), pick from Open-Meteo geocoding results (restricted to `countryCode=PH`), and the map flies there and opens its weather. Full keyboard support (Arrow keys, Enter, Escape), with a five-minute result cache.
@@ -54,6 +55,7 @@ Pushing to `main` deploys `dist/` to GitHub Pages through `.github/workflows/dep
 | --- | --- | --- |
 | [USGS Earthquake Catalog](https://earthquake.usgs.gov/fdsnws/event/1/) | Earthquake layer | Public domain, no key |
 | [Open-Meteo](https://open-meteo.com/) | Weather on click | Free for non-commercial use, no key |
+| [NASA EONET](https://eonet.gsfc.nasa.gov/) | Active volcanoes | Open data, no key |
 | [RainViewer](https://www.rainviewer.com/) | Rain radar | Free for personal and educational use, credit with link required, no key |
 | [Natural Earth](https://www.naturalearthdata.com/) | Philippines outline for the land mask | Public domain |
 | [Esri Dark Gray Canvas](https://www.esri.com/) | Dark basemap and labels | Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors |
@@ -75,6 +77,7 @@ The design doc originally chose CARTO dark tiles. When building, CARTO began wat
 - `src/layers/quake-data.js` — USGS fetch, URL builder, time-window trim, and `toQuake()` model.
 - `src/layers/quake-impact.js`, `src/layers/shakemap.js` — per-event USGS products (ShakeMap, PAGER), fetched only when an estimate exists, and the overlay under the land mask.
 - `src/layers/radar.js`, `src/layers/radar-data.js`, `src/ui/radar-bar.js` — rain radar frames and playback, the pure frame logic, and the controls.
+- `src/layers/volcanoes.js`, `src/layers/volcano-data.js`, `src/ui/volcano-detail.js` — active volcanoes from NASA EONET, their markers, and the detail view.
 - `src/layers/weather.js` — click pin and the weather detail: current conditions, 12 h rain strip, 7-day forecast.
 - `src/layers/weather-data.js` — request builder, `toWeather()` model (current + daily + hourly), and five-minute cache.
 - `src/ui/search.js` — the place-search combobox: debounced input, keyboard (Arrow/Enter/Escape), and result list.
@@ -117,4 +120,5 @@ All chrome is ordinary buttons, checkboxes, radio buttons, and a standard combob
 - A rendering test is only as good as its ground truth. The first screenshots "proved" the mask worked while quietly measuring the wrong thing; the check that counted was an A/B diff — screenshot with the mask, screenshot without it, and ask whether every pixel the mask paints is water according to the same GeoJSON the mask is built from.
 - Check how often data exists before designing around it. Only 2 of 37 quakes in a month had a shaking estimate, so the detail view had to be useful without one, and most quakes open with no extra request.
 - A rate limit is a design input. Ordinary map tiles would have cost about 300 requests to play two hours of radar, against a limit of 100 a minute. One fixed grid of large tiles does it in 57, at any zoom.
+- Compare sources before trusting one. On the day volcanoes were added, the Smithsonian's weekly report still had Mayon at alert level 3 while PHIVOLCS had it at 2. The app links to the authority instead of repeating a number that can go stale.
 - A combobox that fires on every keystroke is a rate-limit bug waiting to happen, so search debounces, caches result URLs for five minutes, and ignores stale responses with a request id — the same pattern the quake refresh already used.

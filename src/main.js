@@ -9,6 +9,7 @@ import { mountLandMask } from "./layers/philippines-mask.js";
 import { loadEarthquakes, loadQuake } from "./layers/quake-data.js";
 import { mountRadar } from "./layers/radar.js";
 import { mountShakeMap } from "./layers/shakemap.js";
+import { mountVolcanoes } from "./layers/volcanoes.js";
 import { mountWeather } from "./layers/weather.js";
 import { mountFreshness } from "./ui/freshness.js";
 import { SHEET_QUERY, mountPanel } from "./ui/panel.js";
@@ -19,6 +20,7 @@ import { mountSearch } from "./ui/search.js";
 import { mountToast, shareLink } from "./ui/share.js";
 import { buildSearch, parseView } from "./ui/url-state.js";
 import { centerFor, isClear } from "./ui/viewport.js";
+import { volcanoDetail } from "./ui/volcano-detail.js";
 import { weatherTitle } from "./utils/geo.js";
 import { locate } from "./utils/locate.js";
 
@@ -32,6 +34,7 @@ const PLACE_ZOOM = 9;
 const ATTRIBUTION = [
   'Earthquakes <a href="https://earthquake.usgs.gov/">USGS</a>',
   'weather <a href="https://open-meteo.com/">Open-Meteo</a>',
+  'volcanoes <a href="https://eonet.gsfc.nasa.gov/">NASA</a>',
   'map &copy; <a href="https://www.esri.com/">Esri</a>, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
 ].join(", ");
 
@@ -208,7 +211,7 @@ let visitor = null; // { lat, lon } once shared; never stored, never in a link
 
 /* ---------- address and history ---------- */
 
-const LIST = { quake: null, at: null, near: false };
+const LIST = { quake: null, volcano: null, at: null, near: false };
 const APP_TITLE = document.title;
 let view = LIST;
 let restoring = false; // true while applying an address, so it is not rewritten
@@ -218,7 +221,7 @@ let navigation = 0; // counts view changes, to drop answers that arrive too late
 function syncAddress({ push = false } = {}) {
   if (restoring) return;
   const search = buildSearch(
-    { days: state.windowDays, mag: minMag, radar: radar.isOn(), quake: view.quake, at: view.at },
+    { days: state.windowDays, mag: minMag, radar: radar.isOn(), quake: view.quake, volcano: view.volcano, at: view.at },
     location.search,
   );
   const same = search === location.search && view.near === Boolean(history.state?.near);
@@ -239,6 +242,7 @@ function setView(next, title, { push = true } = {}) {
 const panel = mountPanel({
   onRefresh: () => refresh({ force: true }),
   onToggleQuakes: (visible) => earthquakes.setVisible(visible),
+  onToggleVolcanoes: (visible) => volcanoes.setVisible(visible),
   onToggleWeather: (enabled) => weather.setEnabled(enabled),
   onFilter: (min) => {
     minMag = min;
@@ -248,9 +252,7 @@ const panel = mountPanel({
   onWindow: (windowDays) => refresh({ windowDays }),
   onSelectQuake: openQuake,
   onCloseDetail: () => {
-    weather.clear();
-    shakeMap.clear();
-    earthquakes.select(null);
+    clearSelection();
     setView(LIST);
   },
 });
@@ -258,20 +260,45 @@ const panel = mountPanel({
 const earthquakes = mountEarthquakes(map, { onSelect: openQuake });
 const weather = mountWeather(map, {
   onOpen: (detail) => {
-    shakeMap.clear();
-    earthquakes.select(null);
+    clearSelection({ keepPin: true });
     panel.openDetail(detail);
   },
 });
 
-function showQuake(quake, options) {
-  weather.clear();
+const volcanoStatus = document.getElementById("volcano-status");
+const volcanoes = mountVolcanoes(map, {
+  onSelect: (volcano) => showVolcano(volcano),
+  onChange: ({ status, count }) => {
+    volcanoStatus.textContent = status === "error" ? "couldn't load" : count ? `${count} listed` : "none listed";
+    document.getElementById("legend-volcano").hidden = !count;
+  },
+});
+
+/** Take the last detail's marks off the map before drawing the next one's. */
+function clearSelection({ keepPin = false } = {}) {
+  if (!keepPin) weather.clear();
   shakeMap.clear();
+  earthquakes.select(null);
+  volcanoes.select(null);
+}
+
+const quakeZoom = () => (sheetMedia.matches ? QUAKE_ZOOM_PHONE : QUAKE_ZOOM);
+
+function showQuake(quake, options) {
+  clearSelection();
   earthquakes.select(quake);
   const detail = quakeDetail(quake, { onOverlay: showShaking, visitor });
   panel.openDetail({ ...detail, returnTo: quake.id });
   setView({ quake: quake.id }, detail.title, options);
-  reveal(quake.lat, quake.lon, { minZoom: sheetMedia.matches ? QUAKE_ZOOM_PHONE : QUAKE_ZOOM });
+  reveal(quake.lat, quake.lon, { minZoom: quakeZoom() });
+}
+
+function showVolcano(volcano, options) {
+  clearSelection();
+  volcanoes.select(volcano.id);
+  panel.openDetail(volcanoDetail(volcano));
+  setView({ volcano: volcano.id }, volcano.name, options);
+  reveal(volcano.lat, volcano.lon, { minZoom: quakeZoom() });
 }
 
 const findQuake = (id) => state.quakes.find((quake) => quake.id === id);
@@ -282,32 +309,65 @@ function openQuake(id) {
 }
 
 /**
- * Open a quake named by the address. It may have left the time window, so it
- * is looked up by id once `loading`, the list on its way, has settled.
+ * Open something the address names by id. `find` looks in what is loaded;
+ * `lookup` waits for or fetches the rest, and resolves to nothing when the
+ * thing does not exist.
  */
-async function openLinkedQuake(id, loading) {
+async function openLinked(target, { what, missing, find, lookup, show }) {
   const turn = ++navigation;
-  view = { ...LIST, quake: id }; // keep it in the address meanwhile
+  view = { ...LIST, ...target }; // keep it in the address meanwhile
   try {
-    if (!findQuake(id)) {
-      search.announce("Opening the linked earthquake…", { visible: true });
-      await loading;
+    let found = find();
+    if (!found) {
+      search.announce(`Opening the linked ${what}…`, { visible: true });
+      found = await lookup();
     }
-    const quake = findQuake(id) ?? (turn === navigation ? await loadQuake(id) : null);
     if (turn !== navigation) return;
     search.announce("");
-    if (quake) {
-      showQuake(quake, { push: false });
+    if (found) {
+      show(found, { push: false });
       return;
     }
-    search.announce("The linked earthquake isn't in the USGS catalog for this area.", { visible: true });
+    search.announce(missing, { visible: true });
   } catch {
     if (turn !== navigation) return;
-    search.announce("Couldn't open the linked earthquake. Check your connection and reload.", { visible: true });
+    search.announce(`Couldn't open the linked ${what}. Check your connection and reload.`, { visible: true });
     return; // keep the id in the address so a reload can try again
   }
   setView(LIST, null, { push: false });
 }
+
+/** `loading` is the list on its way; older quakes are then fetched by id. */
+const openLinkedQuake = (id, loading) =>
+  openLinked(
+    { quake: id },
+    {
+      what: "earthquake",
+      missing: "The linked earthquake isn't in the USGS catalog for this area.",
+      find: () => findQuake(id),
+      lookup: async () => {
+        await loading;
+        return findQuake(id) ?? loadQuake(id);
+      },
+      show: showQuake,
+    },
+  );
+
+const openLinkedVolcano = (id) =>
+  openLinked(
+    { volcano: id },
+    {
+      what: "volcano",
+      missing: "NASA no longer lists the linked volcano as active.",
+      find: () => volcanoes.find(id),
+      lookup: async () => {
+        await volcanoes.load();
+        if (volcanoes.failed()) throw new Error("EONET unavailable");
+        return volcanoes.find(id);
+      },
+      show: showVolcano,
+    },
+  );
 
 // Shaking and rain both run from yellow to red, so never show them together.
 function showShaking(overlay) {
@@ -421,9 +481,10 @@ function restore(target, { near = false, loading = null } = {}) {
   const list = target.days === state.windowDays ? loading : refresh({ windowDays: target.days });
   if (target.at) openPlace(target.at, { minZoom: PLACE_ZOOM });
   else if (near && visitor) showNearYou();
-  else if (!target.quake) panel.closeDetail();
+  else if (!target.quake && !target.volcano) panel.closeDetail();
   restoring = false;
   if (target.quake) openLinkedQuake(target.quake, list);
+  if (target.volcano) openLinkedVolcano(target.volcano);
 }
 
 restore(linked, { loading: refresh() });

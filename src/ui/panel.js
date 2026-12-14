@@ -25,6 +25,7 @@ export function mountPanel({
   onRefresh,
   onToggleQuakes,
   onToggleWeather,
+  onToggleVolcanoes,
   onFilter,
   onWindow,
   onSelectQuake,
@@ -183,6 +184,7 @@ export function mountPanel({
   /* ---- controls ---- */
 
   byId("toggle-quakes").addEventListener("change", (event) => onToggleQuakes?.(event.currentTarget.checked));
+  byId("toggle-volcanoes").addEventListener("change", (event) => onToggleVolcanoes?.(event.currentTarget.checked));
   byId("toggle-weather").addEventListener("change", (event) => onToggleWeather?.(event.currentTarget.checked));
   filterGroup.addEventListener("change", (event) => applyFilter(Number(event.target.value) || 0));
   windowGroup.addEventListener("change", (event) => onWindow?.(normalizeWindow(event.target.value)));

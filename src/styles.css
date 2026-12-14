@@ -656,6 +656,12 @@ button {
   background: var(--surface);
 }
 
+.check-note {
+  margin-left: 4px;
+  font-size: 12.5px;
+  color: var(--faint);
+}
+
 /* ---------- detail view ---------- */
 
 .back-button {
@@ -983,6 +989,48 @@ button {
 
 .legend p {
   margin: 3px 0 0;
+}
+
+.legend-volcano {
+  display: grid;
+  grid-template-columns: 15px auto;
+  justify-content: start;
+  align-items: center;
+  gap: 7px;
+}
+
+.legend-volcano svg {
+  width: 13px;
+}
+
+.volcano svg {
+  width: 20px;
+  margin: 5px 4px 0;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+
+/* White, because color on this map means magnitude, rain, or shaking. */
+.volcano path,
+.legend-volcano path {
+  fill: var(--ink);
+  stroke: #101418;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.volcano:hover path,
+.volcano.is-selected path {
+  fill: var(--accent);
+}
+
+.volcano-note {
+  margin-top: 10px;
+}
+
+.volcano-official {
+  display: inline-block;
+  margin-top: 10px;
+  text-decoration: none;
 }
 
 .swatch {

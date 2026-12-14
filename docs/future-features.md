@@ -70,7 +70,7 @@ Measured gaps worth naming, because several features below are really "finish th
 | M10 | **Significance view** — sort/list by USGS `sig`, "biggest this month" | `orderby=magnitude` and `sig`/`felt` are available; gives the list a reason to exist beyond a log | `layers/quake-data.js`, `ui/panel.js` |
 | M11 | **Focusable quake circles** — real keyboard Tab order over markers | `ariaLabel` is a Leaflet 2.x option and silently no-ops on 1.9.4; until fixed, the map claims more a11y than it delivers | `layers/earthquakes.js`, `styles.css` |
 | M12 | **30-day time machine** — range slider replays quake history | One 30-day query is ~26 events today (trivial payload); a genuinely memorable portfolio interaction | `layers/quake-data.js`, `ui/panel.js`, new `ui/timeline.js` |
-| M13 | **Other Philippine hazards** (EONET) — Mayon and Kanlaon volcano pins | Verified CORS-ok from the page and returns 2 open PH volcano events right now. Note: occasionally slow (one probe timed out), so needs a longer timeout | new `layers/hazards.js` |
+| ~~M13~~ | **Other Philippine hazards** (EONET, volcanoes done) — Mayon and Kanlaon volcano pins | Verified CORS-ok from the page and returns 2 open PH volcano events right now. Note: occasionally slow (one probe timed out), so needs a longer timeout | new `layers/hazards.js` |
 | M14 | **Marine forecast** at coastal clicks (wave height + direction) | Open-Meteo marine API verified keyless; the Philippines is a coastal country | `layers/weather-data.js` |
 | M15 | **Filipino/English copy** via `Intl` + `Accept-Language` | An archipelago audience and a differentiator no portfolio map has | `src/i18n/`, `index.html`, `ui/*` |
 
@@ -149,5 +149,5 @@ Agreed next steps, one at a time:
 2. ~~**M3** rain radar with playback~~ **done** (`docs/superpowers/plans/2026-12-14-rain-radar.md`)
 3. ~~Near me: local weather and distance to recent quakes~~ **done** (`docs/superpowers/plans/2026-12-14-near-me.md`)
 4. ~~**M6** shareable links~~ **done** (`docs/superpowers/plans/2026-12-14-shareable-links.md`)
-5. **M13** volcano activity
+5. ~~**M13** volcano activity~~ **done** (`docs/superpowers/plans/2026-12-14-volcanoes.md`)
 6. **M12** 30-day replay
